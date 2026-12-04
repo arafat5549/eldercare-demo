@@ -9,6 +9,10 @@
 
 **https://arafat5549.github.io/eldercare-demo/**
 
+直达文件（内容相同）：
+
+- `https://arafat5549.github.io/eldercare-demo/app-demo.html`
+
 手机浏览器打开 → 「添加到主屏幕」→ 像 App 一样使用。
 
 ---

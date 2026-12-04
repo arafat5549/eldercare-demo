@@ -1,13 +1,14 @@
 /* 养老院视频监控演示平台 · Service Worker
    目标：离线可开 + 秒开。全部资源同源，无第三方依赖。 */
 
-var CACHE = "eldercare-demo-v1";
+var CACHE = "eldercare-demo-v2";
 
-// 预缓存：主页面与图标。app-demo.html 约 800 KB（含内嵌视频），
+// 预缓存：主页面与图标。index.html 约 1.4 MB（含内嵌视频与条款图），
 // 首次安装即缓存，之后离线直接命中。
 var ASSETS = [
   "./",
   "./index.html",
+  "./app-demo.html",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
