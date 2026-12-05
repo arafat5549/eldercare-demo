@@ -166,10 +166,13 @@ a{color:inherit}
 .cam.s-alarm{box-shadow:inset 2px 0 0 rgba(229,106,91,.8)}
 .cam.s-off{color:var(--ink-3)}
 .cam.s-off .nm,.cam.s-off .rt{opacity:.55}
+.cam.s-nodata .dot{background:#6F8093;box-shadow:none}
+.cam.s-nodata .nm,.cam.s-nodata .rt{opacity:.78}
 .cam .mtag{display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;
   font-family:var(--m);font-size:.5rem;font-weight:400;vertical-align:1px;letter-spacing:.02em}
 .cam .mtag.ro{color:var(--rose);background:rgba(229,106,91,.14)}
 .cam .mtag.off{color:var(--ink-2);background:rgba(160,172,189,.16)}
+.cam .mtag.nd{color:#AEB9C6;background:rgba(120,136,154,.16)}
 .cam .nm{min-width:0;font-size:.7rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cam .nm i{display:block;font-style:normal;font-size:.56rem;color:var(--ink-3);
   font-family:var(--m);letter-spacing:.02em}
@@ -246,6 +249,7 @@ a{color:inherit}
     linear-gradient(-45deg,transparent 44%,#0B1117 44%,#0B1117 56%,transparent 56%),
     #66707D;
 }
+.legend i.lg-nd{background:#6F8093}
 .demo-tag{
   position:absolute;right:12px;bottom:12px;z-index:2;pointer-events:none;
   padding:3px 8px;border-radius:4px;font-size:.54rem;color:rgba(233,238,247,.5);
@@ -284,6 +288,16 @@ a{color:inherit}
 .live.offline .live-v video{display:none}
 .live.offline .live-off{display:grid}
 .live.offline .live-osd .rec,.live.offline .live-osd .demo{display:none}
+.live-nodata{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:14px;
+  background:
+    repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 6px,transparent 6px 12px),
+    #060B10}
+.live.nodata .live-v video{display:none}
+.live.nodata .live-nodata{display:grid}
+.live.nodata .live-osd .rec,.live.nodata .live-osd .demo{display:none}
+.live-nodata b{display:block;font-family:var(--m);font-size:.82rem;letter-spacing:.2em;color:var(--ink-3)}
+.live-nodata span{display:block;margin-top:6px;font-size:.64rem;color:var(--ink-2)}
+.live-nodata i{display:block;margin-top:4px;font-style:normal;font-size:.54rem;line-height:1.5;color:var(--ink-3)}
 .live-off b{display:block;font-family:var(--m);font-size:.82rem;letter-spacing:.2em;color:var(--ink-3)}
 .live-off span{display:block;margin-top:5px;font-size:.62rem;color:var(--rose)}
 .live-off i{display:block;margin-top:3px;font-style:normal;font-size:.54rem;color:var(--ink-3)}
@@ -456,7 +470,7 @@ a{color:inherit}
       </span>
       <span class="bt">
         <b>阳光养老院 · 数字孪生</b>
-        <i>16 路公共区域 · 3 套场景 · 演示</i>
+        <i>16 路公共区域 · 3 路有画面 · 3 套场景</i>
       </span>
     </div>
 
@@ -512,6 +526,11 @@ a{color:inherit}
               <b>NO SIGNAL</b>
               <span>设备离线 · 无实时画面</span>
               <i id="liveOffN">检修中</i>
+            </div>
+            <div class="live-nodata" id="liveNoData">
+              <b>NO DATA</b>
+              <span>摄像头数据缺失</span>
+              <i>演示件仅接入 3 路关键点位 · CAM-06 / 07 / 08</i>
             </div>
             <div class="live-osd">
               <span class="rec"><i></i>REC</span>
@@ -718,9 +737,23 @@ function camAlarm(c){
   }
   return hit;
 }
+
+/* 视频接入口径：演示件只接了 3 路关键点位（告警三路 CAM-06/07/08）。
+   其余点位有台账、覆盖关系和告警数据，但没有演示视频 —— 统一标「数据缺失」，
+   避免让人以为 16 路都能点开看画面。 */
+var KEY_CAMS = { 6:1, 7:1, 8:1 };
+function isKeyCam(c){ return !!(c && KEY_CAMS[c.id]); }
+function noData(c){ return !!c && !isKeyCam(c) && !isOffline(c); }
+function noDataCount(){
+  var n=0; CAMS.forEach(function(c){ if (noData(c)) n++; }); return n;
+}
+function feedCount(){
+  var n=0; CAMS.forEach(function(c){ if (isKeyCam(c) && !isOffline(c)) n++; }); return n;
+}
 function camStateClass(c){
   if (isOffline(c)) return "s-off";
   if (camAlarm(c)) return "s-alarm";
+  if (noData(c)) return "s-nodata";
   if (c.st==="spare") return "s-spare";
   if (c.civil) return "s-civil";
   return "";
@@ -785,7 +818,7 @@ var LIVE = {
     /* 离线设备：不出画面，也不去请求媒体文件 */
     if (isOffline(cam)){
       card.classList.add("offline");
-      card.classList.remove("err", "zoom");
+      card.classList.remove("err", "zoom", "nodata");
       var z = $("liveZoom");
       if (z) z.textContent = "放大";
       vid.pause();
@@ -796,7 +829,20 @@ var LIVE = {
       LIVE.reveal(card);
       return;
     }
-    card.classList.remove("offline");
+
+    /* 非关键点位：演示件没有接入画面，不请求媒体，直接标「数据缺失」 */
+    if (noData(cam)){
+      card.classList.add("nodata");
+      card.classList.remove("err", "zoom", "offline");
+      var z2 = $("liveZoom");
+      if (z2) z2.textContent = "放大";
+      vid.pause();
+      if (vid.getAttribute("src")){ vid.removeAttribute("src"); vid.load(); }
+      LIVE.tick();
+      LIVE.reveal(card);
+      return;
+    }
+    card.classList.remove("offline", "nodata");
 
     var src = LIVE.src[LIVE.clipOf(cam)] || LIVE.src.v1;
     card.classList.remove("err");
@@ -824,7 +870,7 @@ var LIVE = {
     var card = $("liveCard"), vid = $("liveVid");
     if (!card) return;
     card.hidden = true;
-    card.classList.remove("zoom", "err", "offline");
+    card.classList.remove("zoom", "err", "offline", "nodata");
     var z = $("liveZoom");
     if (z) z.textContent = "放大";
     vid.pause();
@@ -906,10 +952,10 @@ function onStorage(e){
    ============================================================ */
 function renderKpis(){
   var d = appData();
-  var on = onlineCount(), off = offlineCount(), spare = spareCount();
+  var on = onlineCount(), off = offlineCount(), spare = spareCount(), nd = noDataCount();
   var items = [
     { k:"在线点位", v:on, u:"/16", ac: off ? "var(--amber)" : "var(--cyan)",
-      s: off ? ("离线 "+off+" · 备用 "+spare) : ("全部在线 · 备用 "+spare) },
+      s: off ? ("离线 "+off+" · 数据缺失 "+nd) : ("全部在线 · 数据缺失 "+nd) },
     { k:"今日告警", v:d.alerts, u:"条", ac:"var(--amber)", s:"演示预设 · 非真实识别" },
     { k:"待处置",   v:d.pending, u:"条", ac:"var(--rose)", s:(d.src==="app"?"与 App 实时同步":"内置演示数据") },
     { k:"照护完成度", v:d.carePct, u:"%", ac:"var(--green)", s:d.careTxt }
@@ -935,6 +981,7 @@ function camMatches(c){
   if (S.filter==="all") return true;
   if (S.filter==="alarm") return !!camAlarm(c);
   if (S.filter==="offline") return isOffline(c);
+  if (S.filter==="nodata") return noData(c);
   if (S.filter==="civil") return !!c.civil;
   return c.floor===S.filter;
 }
@@ -942,6 +989,7 @@ function camMatches(c){
 function renderChips(){
   var defs = [
     { k:"all", t:"全部" }, { k:"alarm", t:"有告警" }, { k:"offline", t:"离线" },
+    { k:"nodata", t:"数据缺失" },
     { k:"1F", t:"1F" }, { k:"2F", t:"2F" }, { k:"室外", t:"室外" }, { k:"civil", t:"上推民政" }
   ];
   var h="";
@@ -963,9 +1011,11 @@ function renderCams(){
     var tag = "";
     if (isOffline(c)) tag = '<span class="mtag off">离线</span>';
     else if (a) tag = '<span class="mtag ro">'+(a.state==="pending"?"告警":"已处置")+'</span>';
+    else if (noData(c)) tag = '<span class="mtag nd">数据缺失</span>';
+    var aria = c.name+" · "+st+(noData(c) ? " · 摄像头数据缺失" : "");
     h += '<button class="cam '+camStateClass(c)+'" role="listitem" data-cam="'+c.id+'" '+
-         'aria-selected="'+(on?"true":"false")+'" aria-label="'+esc(c.name+" · "+st)+'" '+
-         'title="'+esc(c.name+' · '+c.code+' · '+st)+'">'+
+         'aria-selected="'+(on?"true":"false")+'" aria-label="'+esc(aria)+'" '+
+         'title="'+esc(c.name+' · '+c.code+' · '+st+(noData(c)?" · 数据缺失":""))+'">'+
            '<span class="dot" aria-hidden="true"></span>'+
            '<span class="nm">'+esc(c.name)+tag+'<i>'+esc(c.code)+' · '+esc(c.floor)+'</i></span>'+
            '<span class="rt"><b>'+c.mbps+'M</b>'+esc(st)+'</span>'+
@@ -997,6 +1047,7 @@ function campusOverview(){
     '<div class="card"><p class="card-t">今日概览</p>'+
       '<div class="kv">'+
         '<span class="k">点位</span><span class="v">'+on+' / 16 在线'+(off?(' · '+off+' 离线'):'')+'</span>'+
+        '<span class="k">画面接入</span><span class="v sm">'+feedCount()+' 路有画面 · '+noDataCount()+' 路数据缺失</span>'+
         '<span class="k">告警设备</span><span class="v">'+ac+' 台</span>'+
         '<span class="k">今日告警</span><span class="v">'+d.alerts+' 条</span>'+
         '<span class="k">待处置</span><span class="v">'+d.pending+' 条</span>'+
@@ -1074,9 +1125,12 @@ function linkOverview(){
 function camPanel(c){
   if (!c) return campusOverview();
   var a = camAlarm(c);
+  var nd = noData(c);
   var tagCls = isOffline(c) ? "t-mu"
-             : (a ? (a.state==="pending" ? "t-ro" : "t-am") : (c.civil ? "t-am" : "t-cy"));
-  var h = rightHeader(c.name, c.code+" · "+c.floor, {cls: tagCls, t: camStateText(c)});
+             : (nd ? "t-mu"
+             : (a ? (a.state==="pending" ? "t-ro" : "t-am") : (c.civil ? "t-am" : "t-cy")));
+  var h = rightHeader(c.name, c.code+" · "+c.floor,
+    {cls: tagCls, t: nd ? "数据缺失" : camStateText(c)});
 
   if (isOffline(c)){
     h += '<div class="card"><p class="card-t">设备离线</p>'+
@@ -1089,6 +1143,16 @@ function camPanel(c){
     '</div>';
   }
 
+  if (nd){
+    h += '<div class="card"><p class="card-t">视频接入</p>'+
+      '<div class="kv">'+
+        '<span class="k">演示画面</span><span class="v sm">数据缺失</span>'+
+        '<span class="k">原因</span><span class="v sm">演示件只接入 3 路关键点位</span>'+
+      '</div>'+
+      '<div class="warnline">CAM-06 / 07 / 08 有演示片段；该点位只有设备台账、覆盖关系与告警数据，没有视频。</div>'+
+    '</div>';
+  }
+
   h += '<div class="card"><p class="card-t">点位参数</p><div class="kv">'+
     '<span class="k">编号</span><span class="v">'+esc(c.code)+'</span>'+
     '<span class="k">楼层 / 区域</span><span class="v sm">'+esc(c.floor)+' · '+esc(c.zone)+'</span>'+
@@ -1097,6 +1161,8 @@ function camPanel(c){
     '<span class="k">录像保存</span><span class="v">90 d</span>'+
     '<span class="k">上推民政</span><span class="v sm">'+(c.civil?"是（5 路之一）":"否")+'</span>'+
     '<span class="k">覆盖</span><span class="v">'+c.range+' m · '+c.fov+'°</span>'+
+    '<span class="k">画面接入</span><span class="v sm">'+
+      (isOffline(c) ? "无（设备离线）" : (nd ? "数据缺失" : "演示画面 · 非实时流"))+'</span>'+
     '<span class="k">设备状态</span><span class="v sm">'+esc(camStateText(c))+'</span>'+
   '</div></div>';
   if (a){
@@ -1224,6 +1290,7 @@ function renderLegend(){
   h += '<span><i style="background:var(--amber)"></i>上推民政</span>';
   h += '<span><i style="background:var(--violet)"></i>备用/链路</span>';
   h += '<span><i class="lg-off"></i>离线设备</span>';
+  h += '<span><i class="lg-nd"></i>数据缺失</span>';
   h += '<span><i style="background:var(--rose)"></i>告警设备</span>';
   $("legend").innerHTML = h;
 }
@@ -1939,6 +2006,7 @@ function addWingDetail(g, Y, isUpper){
 function camColor(c){
   if (isOffline(c)) return 0x66707d;
   if (camAlarm(c)) return 0xe56a5b;
+  if (noData(c)) return 0x6f8093;
   if (c.st==="spare") return 0x9a8be6;
   if (c.civil) return 0xe8ac4c;
   return 0x42d6c4;
@@ -1951,11 +2019,12 @@ function addCamMarker(group, c, opts){
   var col = camColor(c);
   var off = isOffline(c);
   var al = camAlarm(c);
+  var nd = noData(c);
   var baseY = c.floor === "2F" ? 3.34 : (c.floor === "1F" ? 0.03 : 0.06);
 
   var marker = new THREE.Mesh(
     new THREE.OctahedronGeometry(off ? .2 : .24, 0),
-    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity: off ? .55 : .92 })
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity: off ? .55 : (nd ? .6 : .92) })
   );
   marker.position.set(c.pos[0], c.pos[1], c.pos[2]);
   marker.userData.camMarker = c.id;
@@ -1966,9 +2035,10 @@ function addCamMarker(group, c, opts){
   var cg = new THREE.ConeGeometry(coneR, coneH, 26, 1, true);
   cg.translate(0, -coneH/2, 0);
   /* 覆盖锥只表达"看哪"，不参与状态配色：否则告警点位会拖出一大块红色 */
-  var coneCol = c.civil ? 0xe8ac4c : (c.st==="spare" ? 0x9a8be6 : 0x42d6c4);
+  var coneCol = nd ? 0x5f7083
+              : (c.civil ? 0xe8ac4c : (c.st==="spare" ? 0x9a8be6 : 0x42d6c4));
   var cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({
-    color:coneCol, transparent:true, opacity: off ? 0 : (c.civil ? 0.038 : 0.026),
+    color:coneCol, transparent:true, opacity: off ? 0 : (nd ? .008 : (c.civil ? 0.038 : 0.026)),
     side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending
   }));
   cone.position.set(c.pos[0], c.pos[1], c.pos[2]);
@@ -1984,7 +2054,7 @@ function addCamMarker(group, c, opts){
   var ring = new THREE.Mesh(
     new THREE.RingGeometry(.42, .56, 28),
     new THREE.MeshBasicMaterial({
-      color:col, transparent:true, opacity: off ? .3 : .55, side:THREE.DoubleSide,
+      color:col, transparent:true, opacity: off ? .3 : (nd ? .2 : .55), side:THREE.DoubleSide,
       depthWrite:false, blending:THREE.AdditiveBlending
     })
   );
@@ -1995,7 +2065,7 @@ function addCamMarker(group, c, opts){
   var poleH = Math.max(.2, c.pos[1] - baseY);
   var pole = new THREE.Mesh(
     new THREE.CylinderGeometry(.012, .012, poleH, 4),
-    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity: off ? .1 : .18 })
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity: off ? .1 : (nd ? .1 : .18) })
   );
   pole.position.set(c.pos[0], baseY + poleH/2, c.pos[2]);
   group.add(pole);
@@ -2588,10 +2658,11 @@ var FALLBACK = {
       if (!floor && cam.floor === "2F" && false) return;
       var p = pj(cam.pos[0], cam.pos[2]);
       var on = S.sel && S.sel.kind==="cam" && S.sel.id===cam.id;
-      var off = isOffline(cam), al = camAlarm(cam);
+      var off = isOffline(cam), al = camAlarm(cam), nd = noData(cam);
       var col = off ? "#66707D"
               : (al ? "#E56A5B"
-              : (cam.civil ? "#E8AC4C" : (cam.st==="spare" ? "#9A8BE6" : "#42D6C4")));
+              : (nd ? "#6F8093"
+              : (cam.civil ? "#E8AC4C" : (cam.st==="spare" ? "#9A8BE6" : "#42D6C4"))));
 
       /* 告警设备：红色外圈（待处置加粗） */
       if (al){
