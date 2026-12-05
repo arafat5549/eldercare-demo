@@ -2605,6 +2605,21 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   });
 }
 
+/* 首屏稳定后再预热视频片段：避免和「开始体验 → 视频页」抢带宽。
+   只在线上拆分版做（单文件没有 app-assets/），20 秒后或切后台时触发。 */
+if ("serviceWorker" in navigator && location.protocol !== "file:" && POSE_URL) {
+  var _warmTimer = setTimeout(warmMedia, 20000);
+  function warmMedia(){
+    clearTimeout(_warmTimer);
+    navigator.serviceWorker.ready.then(function(reg){
+      if (reg.active) reg.active.postMessage({ type: "warm" });
+    }).catch(function(){});
+  }
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "hidden") warmMedia();
+  });
+}
+
 var _deferredPrompt = null;
 window.addEventListener("beforeinstallprompt", function(e){
   e.preventDefault();

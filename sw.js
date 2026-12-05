@@ -6,8 +6,8 @@
    - 线上 app-demo 改为拆分版：HTML 约 120 KB，视频在 app-assets/ 按需加载
    - 导航请求改为「缓存优先 + 后台更新」，二次打开不再等网络
    - 安装时只预缓存页面壳；app-assets 的视频/姿态数据按需缓存
-   - 首次安装后台预热视频页与告警详情用到的 4 段片段（约 337 KB），
-     保证断网时视频页仍可演示；姿态数据与国标截图首次使用时再缓存
+   - 视频片段不随安装下载：页面在首屏稳定 20 秒后（或切后台）发消息触发预热，
+     避免弱网下和「开始体验 → 视频页」抢带宽；姿态数据与截图首次使用时再缓存
 */
 
 var CACHE = "eldercare-demo-v6";
@@ -29,7 +29,7 @@ var ASSETS = [
   "./media/live-v4.mp4"
 ];
 
-// 后台预热：视频页 3 段 + 告警详情 1 段；姿态片与截图仍按需
+// 后台预热：由页面在首屏稳定后发消息触发（不在 install/activate 里抢带宽）
 var WARM = [
   "./app-assets/raw-v1.mp4",
   "./app-assets/raw-v3.mp4",
@@ -59,15 +59,24 @@ self.addEventListener("activate", function (e) {
         })
       );
     }).then(function () {
-      // 后台预热：已缓存的不重复下载；失败不影响激活
-      return caches.open(CACHE).then(function (c) {
-        return Promise.all(WARM.map(function (u) {
-          return c.match(u).then(function (hit) {
-            return hit || c.add(u).catch(function () {});
-          });
-        }));
-      });
-    }).then(function () { return self.clients.claim(); })
+      // 这里不再主动下载视频：页面会在首屏稳定后通过 postMessage 触发，
+      // 避免和「开始体验 → 视频页」抢带宽（弱网下会把 3 路视频拖死）。
+      return self.clients.claim();
+    })
+  );
+});
+
+self.addEventListener("message", function (e) {
+  var d = e.data || {};
+  if (d.type !== "warm") return;
+  e.waitUntil(
+    caches.open(CACHE).then(function (c) {
+      return Promise.all(WARM.map(function (u) {
+        return c.match(u).then(function (hit) {
+          return hit || c.add(u).catch(function () {});
+        });
+      }));
+    })
   );
 });
 
