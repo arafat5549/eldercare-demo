@@ -1,0 +1,2961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>阳光养老院 · 数字孪生大屏</title>
+<meta name="description" content="20–30 床位小型养老院的数字孪生演示：16 路公共区域点位、告警联动、90 天本地存储、5 路上推民政与隐私边界。演示数据，不连接真实设备。">
+<meta name="theme-color" content="#05080C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305080C'/%3E%3Cpath d='M32 50C32 50 14 39 14 27.8A8.8 8.8 0 0 1 32 24a8.8 8.8 0 0 1 18 3.8C50 39 32 50 32 50Z' fill='none' stroke='%2342D6C4' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+/* ==========================================================
+   养老院 · 数字孪生大屏
+   独立页签 / 桌面 16:9 / 无 CDN / 断网可开
+   三套场景：01 园区态势 · 02 楼层剖层 · 03 数据链路
+   ========================================================== */
+
+:root{
+  --bg:#04070B;
+  --panel:rgba(13,21,29,.80);
+  --panel-2:rgba(20,30,41,.72);
+  --line:rgba(96,206,196,.16);
+  --line-2:rgba(233,238,247,.075);
+  --ink:#E9EEF7;
+  --ink-2:#A0ACBD;
+  --ink-3:#6A7583;
+  --cyan:#42D6C4;
+  --cyan-d:#1E8F88;
+  --green:#5FBF7E;
+  --amber:#E8AC4C;
+  --rose:#E56A5B;
+  --violet:#9A8BE6;
+  --f:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --m:"SF Mono","Cascadia Mono",Consolas,Menlo,monospace;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{font-size:clamp(13px,.85vw,17px);-webkit-text-size-adjust:100%}
+html,body{height:100%}
+body{
+  margin:0;overflow:hidden;color:var(--ink);font-family:var(--f);
+  background:
+    radial-gradient(1100px 700px at 50% -12%, #0C1A22 0%, #050A0F 58%, #04070B 100%);
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
+.mono{font-family:var(--m);font-variant-numeric:tabular-nums}
+
+/* ---------- 骨架 ---------- */
+.screen{
+  position:fixed;inset:0;display:grid;
+  grid-template-rows:56px minmax(0,1fr) 64px;
+}
+
+/* ---------- 顶栏 ---------- */
+.top{
+  display:flex;align-items:center;gap:16px;padding:0 clamp(10px,1.1vw,20px);
+  border-bottom:1px solid var(--line-2);
+  background:linear-gradient(180deg,rgba(9,16,23,.92),rgba(6,11,16,.55));
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand .mark{width:26px;height:26px;flex:0 0 auto;display:grid;place-items:center;
+  border-radius:7px;background:rgba(56,201,126,.1);border:1px solid rgba(56,201,126,.3)}
+.brand .mark svg{width:17px;height:17px}
+.brand .bt{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.brand .bt b{font-size:.86rem;font-weight:640;letter-spacing:.02em;white-space:nowrap}
+.brand .bt i{font-size:.6rem;color:var(--ink-3);font-style:normal;letter-spacing:.14em;white-space:nowrap}
+
+.scenes{display:flex;gap:3px;padding:3px;border:1px solid var(--line-2);border-radius:9px;
+  background:rgba(8,14,20,.62);margin-left:4px}
+.scenes button{
+  display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:6px;
+  font-size:.7rem;color:var(--ink-2);letter-spacing:.02em;white-space:nowrap;
+  transition:background .15s,color .15s;
+}
+.scenes button b{font-family:var(--m);font-size:.58rem;font-weight:400;opacity:.55}
+.scenes button:hover{background:rgba(255,255,255,.04)}
+.scenes button[aria-selected="true"]{
+  color:var(--cyan);
+  background:linear-gradient(180deg,rgba(66,214,196,.18),rgba(66,214,196,.06));
+  box-shadow:inset 0 0 0 1px rgba(66,214,196,.3);
+}
+.scenes button[aria-selected="true"] b{opacity:.85}
+
+.topr{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:nowrap}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;
+  border:1px solid var(--line-2);border-radius:999px;background:rgba(255,255,255,.022);
+  font-size:.66rem;color:var(--ink-2);white-space:nowrap;
+}
+.pill b{font-family:var(--m);font-weight:600;color:var(--ink)}
+.pill em{font-style:normal;color:var(--ink-3)}
+.pill .d{width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+.pill.app .d{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+.pill.back{color:var(--cyan);border-color:rgba(66,214,196,.3);background:rgba(66,214,196,.08);
+  text-decoration:none;transition:background .15s}
+.pill.back:hover{background:rgba(66,214,196,.16)}
+.pill.alertpill{color:var(--rose);border-color:rgba(229,106,91,.3);background:rgba(229,106,91,.08)}
+.pill.alertpill b{color:var(--rose)}
+.pill[hidden]{display:none}
+
+/* ---------- 中部三栏 ---------- */
+.mid{
+  display:grid;min-height:0;
+  grid-template-columns:clamp(224px,15.8vw,318px) minmax(0,1fr) clamp(248px,18.4vw,354px);
+  gap:10px;padding:10px clamp(10px,1.1vw,16px) 8px;
+}
+.col{min-height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.panel{
+  position:relative;min-height:0;border:1px solid var(--line-2);border-radius:11px;
+  background:linear-gradient(180deg,rgba(15,23,32,.86),rgba(9,14,20,.92));
+  box-shadow:0 16px 40px -28px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.03);
+}
+.panel::before{content:"";position:absolute;left:10px;top:0;width:34px;height:1px;
+  background:linear-gradient(90deg,var(--cyan),transparent);opacity:.55}
+.pt{
+  display:flex;align-items:center;gap:8px;padding:9px 11px 8px;
+  border-bottom:1px solid var(--line-2);font-size:.68rem;color:var(--ink-2);
+  letter-spacing:.06em;
+}
+.pt::before{content:"";width:3px;height:9px;border-radius:2px;background:var(--cyan);opacity:.8}
+.pt .pt-r{margin-left:auto;font-family:var(--m);font-size:.62rem;color:var(--ink-3);letter-spacing:0}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:0 0 auto}
+.kpi{
+  position:relative;overflow:hidden;padding:9px 10px 8px;border-radius:10px;
+  border:1px solid var(--line-2);
+  background:linear-gradient(180deg,rgba(19,29,39,.92),rgba(10,16,22,.8));
+}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--ac,var(--cyan));opacity:.75}
+.kpi .k{font-size:.6rem;color:var(--ink-3);letter-spacing:.08em}
+.kpi .v{font-family:var(--m);font-size:clamp(17px,1.35vw,25px);font-weight:600;line-height:1.1;
+  margin-top:3px;color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:.5em;color:var(--ink-3);margin-left:2px}
+.kpi .s{margin-top:2px;font-size:.56rem;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 点位清单 */
+.cams{flex:1;display:flex;flex-direction:column;min-height:0}
+.chips{display:flex;gap:4px;flex-wrap:wrap;padding:7px 9px 6px}
+.chips button{
+  padding:3px 7px;border-radius:5px;border:1px solid var(--line-2);
+  font-size:.58rem;color:var(--ink-3);background:rgba(255,255,255,.015);
+}
+.chips button[aria-pressed="true"]{color:var(--cyan);border-color:rgba(66,214,196,.32);
+  background:rgba(66,214,196,.1)}
+.camlist{flex:1;min-height:0;overflow:auto;padding:0 6px 8px;scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.14) transparent}
+.camlist::-webkit-scrollbar{width:6px}
+.camlist::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13);border-radius:3px}
+.cam{
+  display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:8px;
+  width:100%;padding:6px 7px;border-radius:7px;text-align:left;
+  border:1px solid transparent;color:var(--ink-2);
+  transition:background .12s,border-color .12s;
+}
+.cam:hover{background:rgba(255,255,255,.035)}
+.cam[aria-selected="true"]{background:rgba(66,214,196,.09);border-color:rgba(66,214,196,.3);color:var(--ink)}
+.cam .dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 7px currentColor;color:var(--cyan)}
+.cam.s-civil .dot{background:var(--amber);color:var(--amber)}
+.cam.s-spare .dot{background:var(--violet);color:var(--violet)}
+.cam.s-off .dot{background:var(--ink-3);color:transparent;box-shadow:none}
+.cam.s-alarm .dot{background:var(--rose);color:var(--rose)}
+.cam.s-alarm{box-shadow:inset 2px 0 0 rgba(229,106,91,.8)}
+.cam.s-off{color:var(--ink-3)}
+.cam.s-off .nm,.cam.s-off .rt{opacity:.55}
+.cam .mtag{display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;
+  font-family:var(--m);font-size:.5rem;font-weight:400;vertical-align:1px;letter-spacing:.02em}
+.cam .mtag.ro{color:var(--rose);background:rgba(229,106,91,.14)}
+.cam .mtag.off{color:var(--ink-2);background:rgba(160,172,189,.16)}
+.cam .nm{min-width:0;font-size:.7rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cam .nm i{display:block;font-style:normal;font-size:.56rem;color:var(--ink-3);
+  font-family:var(--m);letter-spacing:.02em}
+.cam .rt{font-family:var(--m);font-size:.55rem;color:var(--ink-3);text-align:right;line-height:1.45;white-space:nowrap}
+.cam .rt b{display:block;font-weight:400;color:var(--ink-2)}
+
+/* 舞台 */
+.stage{
+  position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:12px;
+  border:1px solid var(--line);
+  background:
+    radial-gradient(700px 420px at 50% 42%,rgba(20,48,52,.5),transparent 70%),
+    linear-gradient(180deg,#060C12,#04080C);
+  box-shadow:inset 0 0 100px rgba(0,0,0,.7), 0 24px 60px -40px #000;
+}
+.stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+/* HUD 叠加：扫描线 + 暗角（纯 CSS，比后处理便宜） */
+.stage::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:
+    repeating-linear-gradient(180deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px),
+    radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(0,0,0,.55) 100%);
+  mix-blend-mode:screen;
+}
+.stage::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:4;
+  background:
+    linear-gradient(var(--cyan),var(--cyan)) left top/18px 1px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) left top/1px 18px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right top/18px 1px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right top/1px 18px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) left bottom/18px 1px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) left bottom/1px 18px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right bottom/18px 1px no-repeat,
+    linear-gradient(var(--cyan),var(--cyan)) right bottom/1px 18px no-repeat;
+  opacity:.5;
+}
+.stage .labels{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.lb{
+  position:absolute;transform:translate(-50%,-118%);white-space:nowrap;
+  padding:2px 7px;border-radius:5px;font-size:.66rem;line-height:1.3;
+  color:var(--ink);background:rgba(5,11,16,.86);
+  border:1px solid rgba(66,214,196,.3);box-shadow:0 4px 14px -6px #000;
+  transition:opacity .15s;
+}
+.lb i{font-style:normal;font-family:var(--m);font-size:.55rem;color:var(--cyan);margin-right:4px}
+.lb.zone{background:rgba(5,11,16,.55);border-color:rgba(233,238,247,.13);color:var(--ink-2)}
+.lb.off{background:rgba(9,13,17,.9);border-color:rgba(160,172,189,.38);color:var(--ink-2)}
+.lb.off i{color:var(--ink-2)}
+.lb.node{border-color:rgba(154,139,230,.35)}
+.lb.node i{color:var(--violet)}
+.lb[hidden]{display:none}
+
+.scene-title{
+  position:absolute;left:14px;top:11px;z-index:2;pointer-events:none;
+  font-family:var(--m);font-size:.6rem;letter-spacing:.22em;color:rgba(66,214,196,.5)
+}
+.scene-title b{display:block;font-family:var(--f);font-size:.86rem;letter-spacing:.06em;
+  color:rgba(233,238,247,.82);margin-top:2px}
+.hint{
+  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:2;
+  padding:4px 10px;border-radius:999px;font-size:.6rem;color:var(--ink-3);
+  background:rgba(5,11,16,.7);border:1px solid var(--line-2);white-space:nowrap;
+  transition:opacity .6s;pointer-events:none;
+}
+.hint.off{opacity:0}
+.legend{position:absolute;left:12px;top:44px;z-index:2;display:flex;gap:10px;flex-wrap:wrap;
+  pointer-events:none;font-size:.56rem;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.legend i{width:7px;height:7px;border-radius:2px;display:inline-block}
+.legend i.lg-off{
+  background:
+    linear-gradient(45deg,transparent 44%,#0B1117 44%,#0B1117 56%,transparent 56%),
+    linear-gradient(-45deg,transparent 44%,#0B1117 44%,#0B1117 56%,transparent 56%),
+    #66707D;
+}
+.demo-tag{
+  position:absolute;right:12px;bottom:12px;z-index:2;pointer-events:none;
+  padding:3px 8px;border-radius:4px;font-size:.54rem;color:rgba(233,238,247,.5);
+  background:rgba(5,11,16,.62);border:1px solid var(--line-2);letter-spacing:.04em;
+}
+.fps{position:absolute;right:12px;top:11px;z-index:2;font-family:var(--m);font-size:.56rem;
+  color:var(--ink-3);background:rgba(5,11,16,.6);padding:2px 6px;border-radius:4px}
+
+/* ---------- 直播画面（演示片段，不是实时流） ---------- */
+.live{flex:0 0 auto;padding:9px 10px 8px;border-bottom:1px solid var(--line-2)}
+.live[hidden]{display:none}
+.live-v{position:relative;aspect-ratio:4/3;background:#03070A;border:1px solid var(--line-2);
+  border-radius:8px;overflow:hidden}
+.live-v video{display:block;width:100%;height:100%;object-fit:cover;background:#03070A}
+.live-osd{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:7px;
+  padding:5px 8px;font-family:var(--m);font-size:.52rem;color:var(--ink-2);
+  background:linear-gradient(180deg,transparent,rgba(0,0,0,.74))}
+.live-osd .rec{color:var(--rose);display:inline-flex;align-items:center;gap:4px;letter-spacing:.08em}
+.live-osd .rec i{width:5px;height:5px;border-radius:50%;background:var(--rose);
+  animation:liveRec 1.6s infinite}
+@keyframes liveRec{0%,100%{opacity:1}50%{opacity:.12}}
+.live-osd .demo{color:rgba(232,172,76,.92)}
+.live-osd .t{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums}
+.live-x{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:5px;
+  display:grid;place-items:center;font-size:.62rem;line-height:1;
+  background:rgba(4,9,13,.72);border:1px solid var(--line-2);color:var(--ink-2)}
+.live-x:hover{color:var(--ink)}
+.live-err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:12px;
+  font-size:.58rem;line-height:1.6;color:var(--amber);background:rgba(6,10,14,.92)}
+.live.err .live-v video{opacity:.12}
+.live.err .live-err{display:grid}
+.live-off{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:12px;
+  background:
+    repeating-linear-gradient(135deg,rgba(255,255,255,.022) 0 6px,transparent 6px 12px),
+    #060B10}
+.live.offline .live-v video{display:none}
+.live.offline .live-off{display:grid}
+.live.offline .live-osd .rec,.live.offline .live-osd .demo{display:none}
+.live-off b{display:block;font-family:var(--m);font-size:.82rem;letter-spacing:.2em;color:var(--ink-3)}
+.live-off span{display:block;margin-top:5px;font-size:.62rem;color:var(--rose)}
+.live-off i{display:block;margin-top:3px;font-style:normal;font-size:.54rem;color:var(--ink-3)}
+.live-ft{display:flex;align-items:center;gap:6px;margin-top:6px;min-width:0}
+.live-ft b{font-size:.66rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live-ft span{font-family:var(--m);font-size:.52rem;color:var(--ink-3);white-space:nowrap}
+.live-ft .z{margin-left:auto;flex:0 0 auto;font-size:.56rem;color:var(--cyan);
+  border:1px solid rgba(66,214,196,.3);border-radius:4px;padding:2px 6px;background:rgba(66,214,196,.08)}
+/* 放大：同一段视频挪到场景上方，不重新加载 */
+.live.zoom{position:fixed;right:calc(clamp(248px,18.4vw,354px) + 26px);bottom:84px;
+  width:min(44vw,720px);z-index:40;background:rgba(9,15,21,.97);
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 30px 80px -30px #000}
+.live.zoom .live-v{aspect-ratio:16/9}
+@media (max-width:900px){
+  .live.zoom{position:static;width:auto;border:0;background:transparent;box-shadow:none}
+  .live.zoom .live-v{aspect-ratio:4/3}
+}
+
+/* 右栏 */
+.right .panel{flex:1;display:flex;flex-direction:column;min-height:0}
+#rightPanel{flex:1;min-height:0;overflow:auto;padding:10px 11px 12px;scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.14) transparent}
+#rightPanel::-webkit-scrollbar{width:6px}
+#rightPanel::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13);border-radius:3px}
+.rp-h{display:flex;align-items:flex-start;gap:8px;margin:1px 0 9px}
+.rp-h .t{font-size:.8rem;font-weight:640;line-height:1.35}
+.rp-h .t i{display:block;font-style:normal;font-family:var(--m);font-size:.56rem;color:var(--ink-3);
+  margin-top:2px;letter-spacing:.04em}
+.rp-h .tag{margin-left:auto}
+.card{background:rgba(255,255,255,.02);border:1px solid var(--line-2);border-radius:9px;
+  padding:9px 10px;margin-bottom:8px}
+.card:last-child{margin-bottom:0}
+.card-t{font-size:.62rem;color:var(--ink-3);letter-spacing:.08em;margin:0 0 7px;
+  display:flex;align-items:center;gap:6px}
+.card-t .r{margin-left:auto;font-family:var(--m);font-size:.56rem;letter-spacing:0}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;font-size:.66rem;
+  color:var(--ink-2);align-items:baseline}
+.kv .k{color:var(--ink-3);white-space:nowrap}
+.kv .v{text-align:right;font-family:var(--m);font-size:.64rem;color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis}
+.kv .v.sm{font-family:var(--f);font-size:.66rem;color:var(--ink-2)}
+.tag{display:inline-block;padding:1px 5px;border-radius:4px;font-size:.54rem;
+  font-family:var(--m);white-space:nowrap;letter-spacing:.02em}
+.t-cy{color:var(--cyan);background:rgba(66,214,196,.12)}
+.t-am{color:var(--amber);background:rgba(232,172,76,.12)}
+.t-ro{color:var(--rose);background:rgba(229,106,91,.14)}
+.t-gr{color:var(--green);background:rgba(95,191,126,.13)}
+.t-vi{color:var(--violet);background:rgba(154,139,230,.14)}
+.t-mu{color:var(--ink-2);background:rgba(160,172,189,.12)}
+
+.feat{margin:6px 0 0}
+.feat .fr{display:grid;grid-template-columns:88px minmax(0,1fr) 54px;align-items:center;
+  gap:6px;font-size:.6rem;color:var(--ink-2);padding:2px 0}
+.feat .fr span:first-child{color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feat .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.07);overflow:hidden}
+.feat .bar i{display:block;height:100%;border-radius:2px;background:var(--cyan);opacity:.85}
+.feat .fr.hot .bar i{background:var(--rose)}
+.feat .num{font-family:var(--m);text-align:right;color:var(--ink);font-size:.6rem}
+
+.rp-actions{display:flex;gap:6px;margin-top:9px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:30px;padding:5px 9px;border-radius:7px;font-size:.64rem;
+  border:1px solid var(--line-2);background:rgba(255,255,255,.03);color:var(--ink-2);
+  transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:rgba(66,214,196,.1);border-color:rgba(66,214,196,.3);color:var(--cyan)}
+.btn.primary{color:var(--cyan);border-color:rgba(66,214,196,.32);background:rgba(66,214,196,.09)}
+.muted{color:var(--ink-3);font-size:.6rem;line-height:1.7}
+.warnline{margin-top:7px;padding:6px 8px;border-radius:6px;font-size:.57rem;line-height:1.6;
+  color:rgba(232,172,76,.92);background:rgba(232,172,76,.07);border:1px solid rgba(232,172,76,.2)}
+
+/* 底部时间轴 */
+.bottom{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:18px;align-items:center;
+  padding:7px clamp(10px,1.1vw,18px) 8px;border-top:1px solid var(--line-2);
+  background:linear-gradient(180deg,rgba(6,11,16,.55),rgba(8,14,20,.94));
+}
+.tl-wrap{position:relative;min-width:0;padding-top:12px}
+.tl{position:relative;height:26px;pointer-events:none}
+.tl-track{position:absolute;left:0;right:0;top:9px;height:3px;border-radius:2px;
+  background:rgba(255,255,255,.08);overflow:hidden}
+.tl-fill{height:100%;width:0;background:linear-gradient(90deg,rgba(66,214,196,.5),var(--cyan));
+  transition:width .18s linear}
+.tl-ticks{position:absolute;inset:0;font-family:var(--m);font-size:.52rem;color:var(--ink-3)}
+.tl-ticks span{position:absolute;top:16px;transform:translateX(-50%)}
+.tl-ticks i{position:absolute;top:6px;width:1px;height:8px;background:rgba(255,255,255,.13)}
+.tl-pins{position:absolute;inset:0}
+.tl-pin{position:absolute;top:1px;width:9px;height:9px;transform:translateX(-50%) rotate(45deg);
+  border-radius:2px;background:var(--amber);opacity:.9;cursor:pointer;border:0;padding:0;
+  pointer-events:auto;z-index:2}
+.tl-pin.ro{background:var(--rose)}
+.tl-pin.vi{background:var(--violet)}
+.tl-pin:hover{transform:translateX(-50%) rotate(45deg) scale(1.25)}
+#tlRange{position:absolute;left:-6px;right:-6px;top:7px;width:calc(100% + 12px);height:15px;
+  opacity:0;cursor:pointer;margin:0;z-index:1}
+.ctl{display:flex;align-items:center;gap:7px}
+.ctl .sim{font-size:.62rem;color:var(--cyan);padding:0 8px;height:28px;display:inline-flex;
+  align-items:center;border-radius:6px;background:rgba(66,214,196,.08);
+  border:1px solid rgba(66,214,196,.22);letter-spacing:.06em}
+.ctl>button{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--line-2);
+  background:rgba(255,255,255,.03);font-size:.63rem;color:var(--ink-2);white-space:nowrap}
+.ctl>button:hover{color:var(--cyan);border-color:rgba(66,214,196,.3)}
+.speeds{display:flex;gap:2px;padding:2px;border-radius:7px;border:1px solid var(--line-2);
+  background:rgba(255,255,255,.02)}
+.speeds button{height:22px;padding:0 7px;border-radius:5px;font-family:var(--m);font-size:.56rem;color:var(--ink-3)}
+.speeds button[aria-selected="true"]{background:rgba(66,214,196,.14);color:var(--cyan)}
+.fsm{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.fsm .lab{font-size:.54rem;color:var(--ink-3);letter-spacing:.1em;margin-right:2px}
+.fsm .s{padding:2px 6px;border-radius:4px;font-family:var(--m);font-size:.5rem;color:var(--ink-3);
+  border:1px solid var(--line-2);background:rgba(255,255,255,.018);white-space:nowrap}
+.fsm .s.on{color:var(--rose);border-color:rgba(229,106,91,.4);background:rgba(229,106,91,.1)}
+
+/* 提示条 */
+.toast{
+  position:absolute;left:50%;bottom:44px;transform:translate(-50%,8px);z-index:5;
+  padding:6px 12px;border-radius:7px;font-size:.64rem;color:var(--ink);
+  background:rgba(10,20,28,.94);border:1px solid rgba(66,214,196,.34);
+  box-shadow:0 10px 30px -12px #000;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* 降级 */
+.fallback{position:absolute;inset:0;z-index:1;display:none}
+.fallback.on{display:block}
+.fallback canvas{position:absolute;inset:0;width:100%;height:100%}
+.fb-note{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2;
+  font-size:.58rem;color:var(--amber);background:rgba(232,172,76,.08);
+  border:1px solid rgba(232,172,76,.24);border-radius:999px;padding:3px 9px;white-space:nowrap}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width:1180px){
+  .mid{grid-template-columns:206px minmax(0,1fr) 232px}
+  .brand .bt i{display:none}
+}
+@media (max-width:900px){
+  html,body{height:auto;overflow:auto}
+  .screen{position:static;height:auto;grid-template-rows:auto auto auto}
+  .top{flex-wrap:wrap;gap:8px;padding:8px 12px}
+  .scenes{order:3;width:100%;justify-content:space-between}
+  .scenes button{flex:1;justify-content:center;padding:6px 4px}
+  .topr{margin-left:0;width:100%;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+  .topr .pill{height:24px;padding:0 7px;font-size:.6rem}
+  .mid{grid-template-columns:1fr;grid-auto-rows:auto;padding:10px 12px}
+  .stage{height:46vh;min-height:300px;order:-1}
+  .col{overflow:visible;max-height:none}
+  .left .cams{max-height:300px}
+  .right .panel{max-height:none}
+  #rightPanel{overflow:visible}
+  .bottom{grid-template-columns:1fr;gap:8px;position:sticky;bottom:0;z-index:6}
+  .fsm{justify-content:flex-start}
+  .legend,.hint{display:none}
+  .demo-tag{right:8px;bottom:8px;font-size:.5rem}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<div class="screen" id="screen">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64">
+          <path d="M32 50C32 50 14 39 14 27.8A8.8 8.8 0 0 1 32 24a8.8 8.8 0 0 1 18 3.8C50 39 32 50 32 50Z"
+                fill="none" stroke="#38C97E" stroke-width="4.4" stroke-linejoin="round"/>
+          <path d="M27.5 32.5h9M32 28v9" stroke="#38C97E" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="bt">
+        <b>阳光养老院 · 数字孪生</b>
+        <i>16 路公共区域 · 3 套场景 · 演示</i>
+      </span>
+    </div>
+
+    <nav class="scenes" role="tablist" aria-label="场景切换">
+      <button role="tab" aria-selected="true" data-scene="campus"><b>01</b>园区态势</button>
+      <button role="tab" aria-selected="false" data-scene="floor"><b>02</b>楼层剖层</button>
+      <button role="tab" aria-selected="false" data-scene="link"><b>03</b>数据链路</button>
+    </nav>
+
+    <div class="topr">
+      <span class="pill" id="dataSrc"><i class="d"></i>数据源：内置演示</span>
+      <span class="pill mono" id="clock" title="真实时间">--:--:--</span>
+      <span class="pill"><em>在线</em><b id="kOnline">15</b><em>/16</em></span>
+      <span class="pill alertpill" id="offlinePill"><em>离线</em><b id="kOffline">1</b></span>
+      <span class="pill"><em>录像</em><b>90</b><em>d</em></span>
+      <a class="pill back" id="backLink" href="app-demo.html">返回 App ↗</a>
+    </div>
+  </header>
+
+  <main class="mid">
+    <aside class="col left">
+      <div class="kpis" id="kpis"></div>
+      <section class="panel cams">
+        <div class="pt"><span>点位 · 16 路</span><span class="pt-r" id="camCount">16</span></div>
+        <div class="chips" id="chips" role="group" aria-label="点位筛选"></div>
+        <div class="camlist" id="camList" role="list"></div>
+      </section>
+    </aside>
+
+    <section class="stage" id="stage" aria-label="三维场景">
+      <canvas id="gl"></canvas>
+      <div class="fallback" id="fallback">
+        <canvas id="fb2d"></canvas>
+        <div class="fb-note">当前环境不支持 WebGL2，已切换为平面示意（数据一致）</div>
+      </div>
+      <div class="labels" id="labels"></div>
+      <div class="scene-title" id="sceneTitle"><b>园区态势</b> CAMPUS / 01</div>
+      <div class="hint" id="hint">拖拽旋转 · 滚轮缩放 · 点击标记查看详情</div>
+      <div class="legend" id="legend"></div>
+      <div class="demo-tag">演示数据 · 不连接真实设备 · 非真实监控画面</div>
+      <div class="fps" id="fps" hidden>-- FPS</div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside class="col right">
+      <section class="panel">
+        <div class="pt"><span>详情与口径</span><span class="pt-r" id="rpHint">未选中</span></div>
+        <div class="live" id="liveCard" hidden>
+          <div class="live-v">
+            <video id="liveVid" muted loop playsinline preload="metadata"></video>
+            <div class="live-err" id="liveErr">片段缺失：media/live-*.mp4<br>把 media/ 与 twin.html 放同一目录</div>
+            <div class="live-off" id="liveOff">
+              <b>NO SIGNAL</b>
+              <span>设备离线 · 无实时画面</span>
+              <i id="liveOffN">检修中</i>
+            </div>
+            <div class="live-osd">
+              <span class="rec"><i></i>REC</span>
+              <span class="demo">演示片段 · 非实时流</span>
+              <span class="t" id="liveTime">--:--:--</span>
+            </div>
+            <button class="live-x" id="liveClose" type="button" aria-label="关闭直播画面">✕</button>
+          </div>
+          <div class="live-ft">
+            <b id="liveName">—</b><span id="liveCode">—</span>
+            <button class="z" id="liveZoom" type="button">放大</button>
+          </div>
+        </div>
+        <div id="rightPanel" aria-live="polite"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="bottom">
+    <div class="tl-wrap">
+      <div class="tl">
+        <div class="tl-track"><div class="tl-fill" id="tlFill"></div></div>
+        <div class="tl-ticks" id="tlTicks"></div>
+        <div class="tl-pins" id="tlPins"></div>
+      </div>
+      <input type="range" id="tlRange" min="0" max="1439" step="1" value="400" aria-label="仿真时间">
+    </div>
+    <div class="ctl">
+      <span class="sim mono" id="simClock" title="仿真时间">07:30</span>
+      <button id="btnPlay" aria-pressed="true">⏸ 暂停</button>
+      <div class="speeds" id="speeds" role="group" aria-label="播放速度">
+        <button data-speed="0.5">0.5×</button>
+        <button data-speed="1" aria-selected="true">1×</button>
+        <button data-speed="2">2×</button>
+      </div>
+    </div>
+    <div class="fsm" id="fsm"></div>
+  </footer>
+
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   0. 数据（口径一律来自 refs/，不新造）
+   ------------------------------------------------------------
+   点位：refs/procurement-bom.md 第一节 16 路点位表
+         居室 / 卫生间 / 浴室 / 更衣室 一律零点位
+   告警：与 demo/app-demo.html 的 DEFAULT.alerts 同一批
+   存储：90 d 为本方案自选工程指标（法定下限 30 d）
+   汇聚：民政只要求不少于 5 路，不是 16 路全推
+   ============================================================ */
+var KEY = "eldercare-app-v2";
+var DEMO_TITLE = "阳光养老院";
+
+var CAMS = [
+  { id:1,  code:"CAM-01", name:"主出入口（内）", floor:"1F", zone:"门厅",
+    lens:"4mm 筒机", mbps:4, civil:true,  st:"on", clip:"v4",
+    pos:[0,2.6,4.2],   yaw:0.00,  fov:60, range:9 },
+  { id:2,  code:"CAM-02", name:"主出入口（外）", floor:"室外", zone:"门前广场",
+    lens:"4mm 筒机", mbps:4, civil:true,  st:"on", clip:"v4",
+    pos:[0,2.8,9.2],   yaw:3.14,  fov:70, range:10 },
+  { id:3,  code:"CAM-03", name:"接待大厅 / 前台", floor:"1F", zone:"接待大厅",
+    lens:"2.8mm 半球", mbps:4, civil:true, st:"on", clip:"v3",
+    pos:[-5,2.7,4.6],  yaw:-2.60, fov:90, range:10 },
+  { id:4,  code:"CAM-04", name:"值班室", floor:"1F", zone:"值班室",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"off", clip:"v1",
+    offNote:"检修中 · 09:20 起，预计 12:00 恢复",
+    pos:[16.5,2.5,5.8],yaw:-2.60, fov:80, range:6 },
+  { id:5,  code:"CAM-05", name:"楼道 · 1F", floor:"1F", zone:"走廊",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"on", clip:"v1",
+    pos:[-9,2.6,-2.0], yaw:1.57,  fov:70, range:12 },
+  { id:6,  code:"CAM-06", name:"楼道 · 2F 西", floor:"2F", zone:"走廊",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"on", clip:"v1",
+    pos:[-9,5.8,-2.0], yaw:1.57,  fov:70, range:12 },
+  { id:7,  code:"CAM-07", name:"楼道 · 2F 东", floor:"2F", zone:"走廊",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"on", clip:"v4",
+    pos:[1,5.8,-2.0],  yaw:1.57,  fov:70, range:10 },
+  { id:8,  code:"CAM-08", name:"楼梯口 / 电梯厅", floor:"2F", zone:"楼梯间",
+    lens:"2.8mm 半球", mbps:4, civil:false, st:"on", clip:"v3",
+    pos:[9,5.8,-4.2],  yaw:-1.57, fov:75, range:9 },
+  { id:9,  code:"CAM-09", name:"食堂 · 东", floor:"1F", zone:"食堂",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"on", clip:"v3",
+    pos:[-15.5,2.7,2.2],yaw:-1.57,fov:85, range:10 },
+  { id:10, code:"CAM-10", name:"食堂 · 西", floor:"1F", zone:"食堂",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"on", clip:"v3",
+    pos:[-20.5,2.7,-1.8],yaw:1.57,fov:85, range:9 },
+  { id:11, code:"CAM-11", name:"活动室", floor:"2F", zone:"活动室",
+    lens:"2.8mm 半球", mbps:2, civil:true, st:"on", clip:"v3",
+    pos:[-17,5.8,2.0], yaw:-1.57, fov:85, range:10 },
+  { id:12, code:"CAM-12", name:"公共休息区", floor:"2F", zone:"活动室",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"on", clip:"v3",
+    pos:[-15,5.8,-3.2],yaw:0.90,  fov:80, range:8 },
+  { id:13, code:"CAM-13", name:"厨房（含配餐间）", floor:"1F", zone:"厨房",
+    lens:"4mm 防油污", mbps:4, civil:true, st:"on", clip:"v3",
+    pos:[-21.5,2.7,4.2],yaw:0.60,fov:70, range:7 },
+  { id:14, code:"CAM-14", name:"消防控制室 / 配电间", floor:"1F", zone:"消防控制室",
+    lens:"2.8mm 半球", mbps:2, civil:false, st:"on", clip:"v1",
+    pos:[16.4,2.5,2.2],yaw:0.50,  fov:80, range:6 },
+  { id:15, code:"CAM-15", name:"后院 / 室外活动区", floor:"室外", zone:"后院",
+    lens:"4mm 筒机 IP67", mbps:2, civil:false, st:"on", clip:"v4",
+    pos:[16,2.8,-6.5], yaw:3.14, fov:75, range:12 },
+  { id:16, code:"CAM-16", name:"备用 · 双向对讲", floor:"1F", zone:"门厅",
+    lens:"4mm 双向对讲", mbps:4, civil:false, st:"spare", clip:"v4",
+    pos:[-2,2.7,4.4],  yaw:0.20,  fov:65, range:8 }
+];
+
+/* 告警：时间是当天分钟数，与 app-demo 的 03:20 / 07:45 / 08:12 对齐 */
+var ALERTS = [
+  { id:"A-206", min:465, hhmm:"07:45", cam:8, name:"疑似跌倒", fsm:"CONFIRMED_FALL",
+    conf:0.92, state:"pending", cls:"rose",
+    feat:{ angle:22.0, vy:1.45, still:6.0, aspect:1.12 },
+    occ:{ vis:0.77, imputed:true },
+    mods:{ video:"重心骤降 + 持续贴地", radar:"末端速度快", mat:"体压突变为离床" } },
+  { id:"A-207", min:492, hhmm:"08:12", cam:7, name:"久卧不起", fsm:"INACTIVITY_CHECK",
+    conf:0.86, state:"pending", cls:"amber",
+    feat:{ angle:41.3, vy:0.12, still:3.4, aspect:0.94 },
+    occ:{ vis:0.88, imputed:true },
+    mods:{ video:"重心持续贴地 6 分 12 秒", radar:"微动极弱", mat:"—" } },
+  { id:"A-205", min:200, hhmm:"03:20", cam:6, name:"夜间离床", fsm:"MONITORING",
+    conf:0.74, state:"confirmed", cls:"violet",
+    feat:{ angle:78.4, vy:0.05, still:31.2, aspect:0.38 },
+    occ:{ vis:1.00, imputed:false },
+    mods:{ video:"不在视野内", radar:"离床且 9 分钟未返", mat:"体压持续为空" } }
+];
+
+var FSM = [
+  { k:"MONITORING",      cn:"监测中" },
+  { k:"FALL_DETECTED",   cn:"检出下坠" },
+  { k:"IMPACT",          cn:"冲击计时" },
+  { k:"INACTIVITY_CHECK",cn:"静止复核" },
+  { k:"CONFIRMED_FALL",  cn:"确认跌倒" }
+];
+
+/* 场景 03 链路节点：口径来自 refs（5 路上推 / 90 天 / 38.9 TiB / 双开待确认） */
+var LINK_NODES = [
+  { id:"cams",  short:"16 路点位", label:"16 路公共区域点位", sub:"本地录像 · 居室零点位",      pos:[-18,2.2,0],  w:3.0,h:2.8,d:3.0, c:"cyan" },
+  { id:"nvr",   short:"NVR · 8 盘位", label:"NVR · 16 路 / 8 盘位", sub:"双协议同开（待书面确认）", pos:[-9.5,2.2,0], w:2.6,h:1.6,d:2.2, c:"cyan" },
+  { id:"store", short:"本地 90 d", label:"本地录像 90 d",       sub:"38.9 TiB · H.265",          pos:[-2.5,2.2,0], w:2.6,h:1.6,d:2.2, c:"green" },
+  { id:"edge",  short:"边缘 AI", label:"边缘 AI · 骨架流",    sub:"原始画面不出院",             pos:[-6.5,6.2,0], w:2.2,h:1.0,d:1.8, c:"violet" },
+  { id:"civil", short:"民政平台", label:"民政平台（待验证）",  sub:"GB/T 28181 · 5 路",          pos:[6.5,7.2,1.0], w:3.0,h:1.4,d:2.2, c:"amber" },
+  { id:"ezviz", short:"萤石云", label:"萤石云",              sub:"A 方案插件桥接",             pos:[2.5,1.5,-5.5],w:2.2,h:1.2,d:1.6, c:"violet" },
+  { id:"mini",  short:"小程序", label:"微信小程序",          sub:"护工看视频 + 打卡",          pos:[11.5,1.5,-6.5], w:2.6,h:1.2,d:1.6, c:"cyan" }
+];
+
+var ZONES = [
+  { t:"接待大厅", pos:[-5,2.2,3.4] },
+  { t:"食堂",     pos:[-17,2.2,0] },
+  { t:"厨房",     pos:[-21.5,2.2,4.2] },
+  { t:"值班室",   pos:[16,2.0,4.5] },
+  { t:"后院",     pos:[16,1.2,-5.0] },
+  { t:"主出入口", pos:[0,1.4,8.4] }
+];
+
+/* ============================================================
+   1. 状态与工具
+   ============================================================ */
+var S = {
+  scene:"campus",
+  filter:"all",
+  sel:null,            /* {kind:'cam'|'alert'|'node', id} */
+  simMin:400,          /* 06:40 */
+  playing:true,
+  speed:1,
+  explode:0,
+  night:false,
+  nightLock:false,
+  kiosk:false,
+  calm:false,
+  appSrc:false,
+  appState:null,
+  hovered:null,
+  ready:false,
+  fsmsOn:null
+};
+
+var BASE_RATE = 6;   /* 1× 时每秒推进的仿真分钟（24 h ≈ 240 s） */
+var LOOP_MIN = 1440;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function pad2(n){ return String(n).padStart(2,"0"); }
+function hhmm(min){ min=((min%1440)+1440)%1440;
+  return pad2(Math.floor(min/60))+":"+pad2(Math.round(min%60)); }
+function camById(id){ for (var i=0;i<CAMS.length;i++) if (CAMS[i].id===id) return CAMS[i]; return null; }
+function alertById(id){ for (var i=0;i<ALERTS.length;i++) if (ALERTS[i].id===id) return ALERTS[i]; return null; }
+function nodeById(id){ for (var i=0;i<LINK_NODES.length;i++) if (LINK_NODES[i].id===id) return LINK_NODES[i]; return null; }
+
+/* 设备状态：离线 > 告警 > 备用 > 上推 > 在线
+   —— 3D 标记、左栏列表、KPI、详情、图例都从这一组函数取，避免几处各写一套 */
+function isOffline(c){ return !!c && c.st==="off"; }
+function camAlarm(c){
+  if (!c) return null;
+  var hit = null;
+  for (var i=0;i<ALERTS.length;i++){
+    var a = ALERTS[i];
+    if (a.cam !== c.id) continue;
+    if (!hit || (a.state==="pending" && hit.state!=="pending")) hit = a;
+  }
+  return hit;
+}
+function camStateClass(c){
+  if (isOffline(c)) return "s-off";
+  if (camAlarm(c)) return "s-alarm";
+  if (c.st==="spare") return "s-spare";
+  if (c.civil) return "s-civil";
+  return "";
+}
+function camStateText(c){
+  if (isOffline(c)) return "离线";
+  var a = camAlarm(c);
+  if (a) return a.state==="pending" ? "告警" : "已处置";
+  if (c.st==="spare") return "备用";
+  if (c.civil) return "上推";
+  return "在线";
+}
+function onlineCount(){
+  var n=0;
+  CAMS.forEach(function(c){ if (!isOffline(c)) n++; });
+  return n;
+}
+function offlineCount(){
+  var n=0;
+  CAMS.forEach(function(c){ if (isOffline(c)) n++; });
+  return n;
+}
+function spareCount(){
+  var n=0;
+  CAMS.forEach(function(c){ if (c.st==="spare") n++; });
+  return n;
+}
+function alarmCams(){
+  return CAMS.filter(function(c){ return !!camAlarm(c); });
+}
+
+var tTimer = null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(tTimer); tTimer=setTimeout(function(){ t.classList.remove("on"); },2200);
+}
+
+/* ============================================================
+   3.5 直播画面（演示片段）
+   ------------------------------------------------------------
+   不是实时流。真实部署时这里接 NVR 子码流 / 萤石云播放地址；
+   演示件用 res/raw-v*.mp4 的副本，OSD 上写明"演示片段 · 非实时流"。
+   按区域挑片段：走廊机位 / 室内公共区 / 逆光出入口。
+   ============================================================ */
+var LIVE = {
+  cam:null,
+  src:{ v1:"media/live-v1.mp4", v3:"media/live-v3.mp4", v4:"media/live-v4.mp4" },
+
+  clipOf:function(c){
+    /* 点位 ↔ 片源一对一绑定在 CAMS.clip 上；手机端 app-demo 用同一份映射 */
+    return (c && c.clip) || "v1";
+  },
+
+  show:function(cam, label){
+    if (!cam) return LIVE.close();
+    var card = $("liveCard"), vid = $("liveVid");
+    card.hidden = false;
+    $("liveName").textContent = label || cam.name;
+    $("liveCode").textContent = cam.code + " · " + cam.floor;
+    LIVE.cam = cam;
+
+    /* 离线设备：不出画面，也不去请求媒体文件 */
+    if (isOffline(cam)){
+      card.classList.add("offline");
+      card.classList.remove("err", "zoom");
+      var z = $("liveZoom");
+      if (z) z.textContent = "放大";
+      vid.pause();
+      if (vid.getAttribute("src")){ vid.removeAttribute("src"); vid.load(); }
+      var note = $("liveOffN");
+      if (note) note.textContent = cam.offNote || "检修中";
+      LIVE.tick();
+      LIVE.reveal(card);
+      return;
+    }
+    card.classList.remove("offline");
+
+    var src = LIVE.src[LIVE.clipOf(cam)] || LIVE.src.v1;
+    card.classList.remove("err");
+    if (vid.getAttribute("src") !== src){
+      vid.setAttribute("src", src);
+      vid.load();
+    }
+    var p = vid.play();
+    if (p && p.catch) p.catch(function(){ /* 自动播放被拦时保留 poster 状态 */ });
+    LIVE.tick();
+
+    /* 窄屏上直播窗在下方，选中点位后把它滚进视野；桌面不动布局 */
+    LIVE.reveal(card);
+  },
+
+  reveal:function(card){
+    if (window.innerWidth <= 900 && card && card.scrollIntoView){
+      setTimeout(function(){
+        if (!card.hidden) card.scrollIntoView({ behavior:"smooth", block:"center" });
+      }, 120);
+    }
+  },
+
+  close:function(){
+    var card = $("liveCard"), vid = $("liveVid");
+    if (!card) return;
+    card.hidden = true;
+    card.classList.remove("zoom", "err", "offline");
+    var z = $("liveZoom");
+    if (z) z.textContent = "放大";
+    vid.pause();
+    LIVE.cam = null;
+  },
+
+  tick:function(){
+    var card = $("liveCard");
+    if (!card || card.hidden) return;
+    var d = new Date();
+    $("liveTime").textContent =
+      pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());
+  },
+
+  zoom:function(){
+    var card = $("liveCard"), z = $("liveZoom");
+    card.classList.toggle("zoom");
+    z.textContent = card.classList.contains("zoom") ? "缩小" : "放大";
+  }
+};
+
+/* ============================================================
+   2. App 状态联动（只读，不写回）
+   ============================================================ */
+function readApp(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return null;
+    var s = JSON.parse(raw);
+    if (!s || !s.alerts) return null;
+    return s;
+  }catch(e){ return null; }
+}
+
+function appData(){
+  var s = S.appState;
+  var out = { src:"demo" };
+  if (s && s.alerts){
+    out.src = "app";
+    out.alerts = s.alerts.length;
+    out.pending = s.alerts.filter(function(a){ return a.state==="pending"; }).length;
+    if (s.care){
+      var done=0, total=0;
+      s.care.forEach(function(c){ done+=c.done; total+=c.total; });
+      out.carePct = total ? Math.round(done*100/total) : 0;
+      out.careTxt = done+" / "+total+" 项照护";
+    }
+    out.punchIn = s.punchIn || null;
+  }else{
+    out.alerts = ALERTS.length;
+    out.pending = ALERTS.filter(function(a){ return a.state==="pending"; }).length;
+    out.carePct = 62;
+    out.careTxt = "内置演示数据";
+    out.punchIn = null;
+  }
+  return out;
+}
+
+function syncApp(){
+  var s = readApp();
+  S.appState = s;
+  S.appSrc = !!s;
+  var pill = $("dataSrc");
+  pill.innerHTML = '<i class="d"></i>数据源：' + (s ? "已同步 App" : "内置演示");
+  pill.classList.toggle("app", !!s);
+}
+
+function onStorage(e){
+  if (e.key !== KEY) return;
+  var had = S.appSrc;
+  syncApp();
+  renderKpis();
+  renderRight();
+  if (!had && S.appSrc) toast("已接入手机端演示状态 · 数字同步");
+}
+
+/* ============================================================
+   3. 面板渲染
+   ============================================================ */
+function renderKpis(){
+  var d = appData();
+  var on = onlineCount(), off = offlineCount(), spare = spareCount();
+  var items = [
+    { k:"在线点位", v:on, u:"/16", ac: off ? "var(--amber)" : "var(--cyan)",
+      s: off ? ("离线 "+off+" · 备用 "+spare) : ("全部在线 · 备用 "+spare) },
+    { k:"今日告警", v:d.alerts, u:"条", ac:"var(--amber)", s:"演示预设 · 非真实识别" },
+    { k:"待处置",   v:d.pending, u:"条", ac:"var(--rose)", s:(d.src==="app"?"与 App 实时同步":"内置演示数据") },
+    { k:"照护完成度", v:d.carePct, u:"%", ac:"var(--green)", s:d.careTxt }
+  ];
+  var h="";
+  items.forEach(function(it){
+    h += '<div class="kpi" style="--ac:'+it.ac+'">'+
+           '<div class="k">'+esc(it.k)+'</div>'+
+           '<div class="v">'+esc(String(it.v))+'<small>'+esc(it.u)+'</small></div>'+
+           '<div class="s">'+esc(it.s)+'</div>'+
+         '</div>';
+  });
+  $("kpis").innerHTML = h;
+
+  /* 顶栏与 KPI 同一口径 */
+  var ko = $("kOnline"), kf = $("kOffline"), op = $("offlinePill");
+  if (ko) ko.textContent = on;
+  if (kf) kf.textContent = off;
+  if (op) op.hidden = !off;
+}
+
+function camMatches(c){
+  if (S.filter==="all") return true;
+  if (S.filter==="alarm") return !!camAlarm(c);
+  if (S.filter==="offline") return isOffline(c);
+  if (S.filter==="civil") return !!c.civil;
+  return c.floor===S.filter;
+}
+
+function renderChips(){
+  var defs = [
+    { k:"all", t:"全部" }, { k:"alarm", t:"有告警" }, { k:"offline", t:"离线" },
+    { k:"1F", t:"1F" }, { k:"2F", t:"2F" }, { k:"室外", t:"室外" }, { k:"civil", t:"上推民政" }
+  ];
+  var h="";
+  defs.forEach(function(d){
+    h += '<button type="button" data-filter="'+d.k+'" aria-pressed="'+
+         (S.filter===d.k?"true":"false")+'">'+esc(d.t)+'</button>';
+  });
+  $("chips").innerHTML = h;
+}
+
+function renderCams(){
+  var h="", n=0;
+  CAMS.forEach(function(c){
+    if (!camMatches(c)) return;
+    n++;
+    var on = S.sel && S.sel.kind==="cam" && S.sel.id===c.id;
+    var st = camStateText(c);
+    var a = camAlarm(c);
+    var tag = "";
+    if (isOffline(c)) tag = '<span class="mtag off">离线</span>';
+    else if (a) tag = '<span class="mtag ro">'+(a.state==="pending"?"告警":"已处置")+'</span>';
+    h += '<button class="cam '+camStateClass(c)+'" role="listitem" data-cam="'+c.id+'" '+
+         'aria-selected="'+(on?"true":"false")+'" aria-label="'+esc(c.name+" · "+st)+'" '+
+         'title="'+esc(c.name+' · '+c.code+' · '+st)+'">'+
+           '<span class="dot" aria-hidden="true"></span>'+
+           '<span class="nm">'+esc(c.name)+tag+'<i>'+esc(c.code)+' · '+esc(c.floor)+'</i></span>'+
+           '<span class="rt"><b>'+c.mbps+'M</b>'+esc(st)+'</span>'+
+         '</button>';
+  });
+  $("camList").innerHTML = h || '<p class="muted" style="padding:10px">当前筛选没有点位</p>';
+  $("camCount").textContent = n + " / 16";
+}
+
+function rightHeader(title, sub, tag){
+  return '<div class="rp-h"><span class="t">'+esc(title)+'<i>'+esc(sub)+'</i></span>'+
+    (tag ? '<span class="tag '+tag.cls+'">'+esc(tag.t)+'</span>' : '')+'</div>';
+}
+
+function rightHTML(){
+  var sel = S.sel;
+  if (sel && sel.kind==="cam") return camPanel(camById(sel.id));
+  if (sel && sel.kind==="alert") return alertPanel(alertById(sel.id));
+  if (sel && sel.kind==="node") return nodePanel(nodeById(sel.id));
+  if (S.scene==="link") return linkOverview();
+  if (S.scene==="floor") return floorOverview();
+  return campusOverview();
+}
+
+function campusOverview(){
+  var d = appData();
+  var on = onlineCount(), off = offlineCount(), ac = alarmCams().length;
+  return rightHeader("园区态势", "CAMPUS / 01", {cls:"t-cy",t:"演示"})+
+    '<div class="card"><p class="card-t">今日概览</p>'+
+      '<div class="kv">'+
+        '<span class="k">点位</span><span class="v">'+on+' / 16 在线'+(off?(' · '+off+' 离线'):'')+'</span>'+
+        '<span class="k">告警设备</span><span class="v">'+ac+' 台</span>'+
+        '<span class="k">今日告警</span><span class="v">'+d.alerts+' 条</span>'+
+        '<span class="k">待处置</span><span class="v">'+d.pending+' 条</span>'+
+        '<span class="k">上推民政</span><span class="v">5 路</span>'+
+        '<span class="k">录像</span><span class="v">90 d · 38.9 TiB</span>'+
+      '</div>'+
+    '</div>'+
+    '<div class="card"><p class="card-t">点位分布</p>'+
+      '<div class="kv">'+
+        '<span class="k">1F</span><span class="v sm">9 路 · 门厅/食堂/厨房/值班</span>'+
+        '<span class="k">2F</span><span class="v sm">4 路 · 走廊/楼梯口/活动室</span>'+
+        '<span class="k">室外</span><span class="v sm">2 路 · 出入口外/后院</span>'+
+        '<span class="k">机动</span><span class="v sm">1 路 · 双向对讲</span>'+
+      '</div>'+
+    '</div>'+
+    '<div class="card"><p class="card-t">怎么读这张图</p>'+
+      '<p class="muted">半透明体块是建筑，锥体是每个点位的覆盖方向，不是实时画面。'+
+      '点位全部落在公共区域：<b>居室、卫生间、浴室一律零点位</b>。</p>'+
+      '<div class="warnline">演示数据，不连接真实设备。数字口径见 refs/ 交付物。</div>'+
+      '<div class="rp-actions">'+
+        '<button class="btn" data-explode="1">楼层拆解</button>'+
+        '<button class="btn" data-night="1">日 / 夜</button>'+
+      '</div>'+
+    '</div>';
+}
+
+function floorOverview(){
+  return rightHeader("楼层剖层 · 2F", "FLOOR / 02", {cls:"t-vi",t:"2F"})+
+    '<div class="card"><p class="card-t">本层点位 · 4 路</p>'+
+      '<div class="kv">'+
+        '<span class="k">CAM-06</span><span class="v sm">楼道 2F 西</span>'+
+        '<span class="k">CAM-07</span><span class="v sm">楼道 2F 东</span>'+
+        '<span class="k">CAM-08</span><span class="v sm">楼梯口 / 电梯厅</span>'+
+        '<span class="k">CAM-11</span><span class="v sm">活动室（上推民政）</span>'+
+        '<span class="k">CAM-12</span><span class="v sm">公共休息区</span>'+
+      '</div>'+
+    '</div>'+
+    '<div class="card"><p class="card-t">状态机五态（源码对齐）</p>'+
+      '<div class="kv">'+
+        FSM.map(function(s){ return '<span class="k">'+esc(s.cn)+'</span><span class="v sm">'+esc(s.k)+'</span>'; }).join("")+
+      '</div>'+
+      '<p class="muted" style="margin-top:7px">确认跌倒需保持 ≥1.5 s 且仍未起身；起身后回到监测中。</p>'+
+    '</div>'+
+    '<div class="card"><p class="card-t">画面里的是什么</p>'+
+      '<p class="muted">移动点是老人与护工的示意轨迹，<b>不是真实定位</b>；告警时出现的是骨架线，'+
+      '对应「原始画面不出院、骨架流可出院」的数据分层。</p>'+
+    '</div>';
+}
+
+function linkOverview(){
+  return rightHeader("数据链路与边界", "LINK / 03", {cls:"t-am",t:"口径"})+
+    '<div class="card"><p class="card-t">链路口径</p>'+
+      '<div class="kv">'+
+        '<span class="k">接入</span><span class="v">16 路 → NVR</span>'+
+        '<span class="k">本地录像</span><span class="v">90 d · 38.9 TiB</span>'+
+        '<span class="k">上推民政</span><span class="v">5 路（非 16 路）</span>'+
+        '<span class="k">总带宽</span><span class="v">44 Mbps</span>'+
+        '<span class="k">法定下限</span><span class="v">30 d</span>'+
+      '</div>'+
+    '</div>'+
+    '<div class="card"><p class="card-t">三条必须说清的口径</p>'+
+      '<div class="kv">'+
+        '<span class="k">90 d</span><span class="v sm">自选工程指标，不是法定</span>'+
+        '<span class="k">5 路</span><span class="v sm">闽民要求"不少于 5 路"</span>'+
+        '<span class="k">双开</span><span class="v sm">NVR 双协议同开待书面确认</span>'+
+      '</div>'+
+      '<div class="warnline">GB/T 28181 接入参数、平台兼容性均<b>未验证</b>；本页只表达结构，不代表已接通。</div>'+
+    '</div>'+
+    '<div class="card"><p class="card-t">隐私边界</p>'+
+      '<p class="muted"><b>红色墙内</b>：摄像机与 NVR 的原始画面，不出院。<br>'+
+      '<b>墙外</b>：骨架流与元数据（时间/点位/类型），可出院。</p>'+
+    '</div>';
+}
+
+function camPanel(c){
+  if (!c) return campusOverview();
+  var a = camAlarm(c);
+  var tagCls = isOffline(c) ? "t-mu"
+             : (a ? (a.state==="pending" ? "t-ro" : "t-am") : (c.civil ? "t-am" : "t-cy"));
+  var h = rightHeader(c.name, c.code+" · "+c.floor, {cls: tagCls, t: camStateText(c)});
+
+  if (isOffline(c)){
+    h += '<div class="card"><p class="card-t">设备离线</p>'+
+      '<div class="kv">'+
+        '<span class="k">原因</span><span class="v sm">'+esc(c.offNote || "检修中")+'</span>'+
+        '<span class="k">最后在线</span><span class="v">09:18</span>'+
+        '<span class="k">历史录像</span><span class="v sm">保留 90 d，离线期间无新录像</span>'+
+      '</div>'+
+      '<div class="warnline">无实时画面。设备恢复后自动重新上线；真实部署时，离线应产生一条运维告警（本演示不展开）。</div>'+
+    '</div>';
+  }
+
+  h += '<div class="card"><p class="card-t">点位参数</p><div class="kv">'+
+    '<span class="k">编号</span><span class="v">'+esc(c.code)+'</span>'+
+    '<span class="k">楼层 / 区域</span><span class="v sm">'+esc(c.floor)+' · '+esc(c.zone)+'</span>'+
+    '<span class="k">镜头</span><span class="v sm">'+esc(c.lens)+'</span>'+
+    '<span class="k">码率</span><span class="v">'+c.mbps+' Mbps</span>'+
+    '<span class="k">录像保存</span><span class="v">90 d</span>'+
+    '<span class="k">上推民政</span><span class="v sm">'+(c.civil?"是（5 路之一）":"否")+'</span>'+
+    '<span class="k">覆盖</span><span class="v">'+c.range+' m · '+c.fov+'°</span>'+
+    '<span class="k">设备状态</span><span class="v sm">'+esc(camStateText(c))+'</span>'+
+  '</div></div>';
+  if (a){
+    h += '<div class="card"><p class="card-t">最近告警 <span class="r">'+esc(a.hhmm)+'</span></p>'+
+      '<div class="kv">'+
+        '<span class="k">类型</span><span class="v sm">'+esc(a.name)+'</span>'+
+        '<span class="k">状态</span><span class="v sm">'+esc(fsmCN(a.fsm))+'</span>'+
+        '<span class="k">置信度</span><span class="v">'+a.conf.toFixed(2)+'</span>'+
+      '</div>'+
+      '<div class="rp-actions"><button class="btn primary" data-jump-alert="'+a.id+'">查看告警</button></div>'+
+    '</div>';
+  }else{
+    h += '<div class="card"><p class="muted">该点位今天没有告警记录。</p></div>';
+  }
+  h += '<div class="rp-actions">'+
+    '<button class="btn" data-focus-cam="'+c.id+'">聚焦视野</button>'+
+    '<button class="btn" data-clear="1">取消选择</button>'+
+  '</div>';
+  return h;
+}
+
+function fsmCN(k){
+  for (var i=0;i<FSM.length;i++) if (FSM[i].k===k) return FSM[i].cn;
+  return k;
+}
+
+function alertPanel(a){
+  if (!a) return campusOverview();
+  var c = camById(a.cam);
+  var hot = a.feat.vy>1.2 || a.feat.angle<55;
+  var h = rightHeader(a.name+" · "+a.id, (c?c.name:"")+" · "+a.hhmm,
+    {cls: a.state==="pending"?"t-ro":"t-mu", t: a.state==="pending"?"待处置":"已确认"});
+  h += '<div class="card"><p class="card-t">判定依据 <span class="r">'+esc(a.fsm)+'</span></p>'+
+    '<div class="kv">'+
+      '<span class="k">置信度</span><span class="v">'+a.conf.toFixed(2)+'</span>'+
+      '<span class="k">遮挡率</span><span class="v">'+(1-a.occ.vis).toFixed(2)+(a.occ.imputed?" · 已补全":"")+'</span>'+
+      '<span class="k">状态机</span><span class="v sm">'+esc(fsmCN(a.fsm))+'</span>'+
+    '</div>'+
+    '<div class="feat">'+
+      featRow("躯干角 angle", a.feat.angle, 90, "°", hot)+
+      featRow("下坠 v_y",    a.feat.vy,    2,  " h/s", hot)+
+      featRow("静止 E",      a.feat.still, 20, "", false)+
+      featRow("长宽比",      a.feat.aspect,2,  "", false)+
+    '</div>'+
+  '</div>'+
+  '<div class="card"><p class="card-t">三模态</p><div class="kv">'+
+    '<span class="k">视频</span><span class="v sm">'+esc(a.mods.video)+'</span>'+
+    '<span class="k">雷达</span><span class="v sm">'+esc(a.mods.radar)+'</span>'+
+    '<span class="k">床垫</span><span class="v sm">'+esc(a.mods.mat)+'</span>'+
+  '</div></div>'+
+  '<div class="rp-actions">'+
+    '<button class="btn primary" data-focus-alert="'+a.id+'">定位到点位</button>'+
+    '<button class="btn" data-clear="1">取消</button>'+
+  '</div>'+
+  '<p class="muted" style="margin-top:8px">处置在手机端完成；本页只读取处置状态，不回写。</p>';
+  return h;
+}
+
+function featRow(label, val, max, unit, hot){
+  var pct = clamp(val/max*100, 0, 100);
+  return '<div class="fr'+(hot?" hot":"")+'">'+
+    '<span>'+esc(label)+'</span>'+
+    '<span class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></span>'+
+    '<span class="num">'+(typeof val==="number"?val.toFixed(val<10?2:1):val)+esc(unit)+'</span>'+
+  '</div>';
+}
+
+function nodePanel(n){
+  if (!n) return linkOverview();
+  var h = rightHeader(n.label, n.sub, {cls:"t-vi", t:"节点"});
+  var kv = "";
+  if (n.id==="cams"){
+    kv = '<span class="k">点位</span><span class="v">16 路</span>'+
+      '<span class="k">码率合计</span><span class="v">44 Mbps</span>'+
+      '<span class="k">居室</span><span class="v sm">零点位（强制）</span>';
+  }else if (n.id==="nvr"){
+    kv = '<span class="k">接入</span><span class="v">16 路</span>'+
+      '<span class="k">盘位</span><span class="v">8 盘位</span>'+
+      '<span class="k">协议</span><span class="v sm">GB/T 28181 + 萤石云</span>'+
+      '<span class="k">双开</span><span class="v sm">待书面确认</span>';
+  }else if (n.id==="store"){
+    kv = '<span class="k">容量</span><span class="v">38.9 TiB</span>'+
+      '<span class="k">保存</span><span class="v">90 d</span>'+
+      '<span class="k">法定下限</span><span class="v">30 d</span>'+
+      '<span class="k">编码</span><span class="v">H.265</span>';
+  }else if (n.id==="edge"){
+    kv = '<span class="k">输出</span><span class="v sm">骨架流 + 元数据</span>'+
+      '<span class="k">原始画面</span><span class="v sm">不出院</span>'+
+      '<span class="k">特征量</span><span class="v sm">angle / v_y / still</span>';
+  }else if (n.id==="civil"){
+    kv = '<span class="k">路数</span><span class="v">5 路</span>'+
+      '<span class="k">协议</span><span class="v">GB/T 28181</span>'+
+      '<span class="k">参数</span><span class="v sm">未验证</span>';
+  }else if (n.id==="ezviz"){
+    kv = '<span class="k">用途</span><span class="v sm">A 方案插件桥接</span>'+
+      '<span class="k">小程序</span><span class="v sm">资质免审</span>'+
+      '<span class="k">计费</span><span class="v sm">套餐 + 超额</span>';
+  }else{
+    kv = '<span class="k">入口</span><span class="v sm">工作台 / 视频 / 打卡</span>'+
+      '<span class="k">定位</span><span class="v sm">不做后台持续定位</span>';
+  }
+  h += '<div class="card"><p class="card-t">节点参数</p><div class="kv">'+kv+'</div></div>';
+  h += '<div class="rp-actions"><button class="btn" data-clear="1">取消选择</button></div>';
+  return h;
+}
+
+function renderRight(){
+  $("rightPanel").innerHTML = rightHTML();
+  $("rpHint").textContent = S.sel ? "已选中" : "未选中";
+}
+
+function renderFsm(){
+  var active = null;
+  if (S.sel && S.sel.kind==="alert"){ var a=alertById(S.sel.id); if (a) active=a.fsm; }
+  var h = '<span class="lab">状态机</span>';
+  FSM.forEach(function(s){
+    h += '<span class="s'+(s.k===active?" on":"")+'" title="'+esc(s.k)+'">'+esc(s.cn)+'</span>';
+  });
+  $("fsm").innerHTML = h;
+}
+
+function renderLegend(){
+  var h = '';
+  h += '<span><i style="background:var(--cyan)"></i>在线点位</span>';
+  h += '<span><i style="background:var(--amber)"></i>上推民政</span>';
+  h += '<span><i style="background:var(--violet)"></i>备用/链路</span>';
+  h += '<span><i class="lg-off"></i>离线设备</span>';
+  h += '<span><i style="background:var(--rose)"></i>告警设备</span>';
+  $("legend").innerHTML = h;
+}
+
+/* 时间轴 */
+function renderTimeline(){
+  var ticks = "";
+  for (var h=0; h<=24; h+=3){
+    var p = h/24*100;
+    ticks += '<span style="left:'+p+'%">'+pad2(h%24===24?0:h)+':00</span>'+
+             '<i style="left:'+p+'%"></i>';
+  }
+  $("tlTicks").innerHTML = ticks;
+  var pins = "";
+  ALERTS.forEach(function(a){
+    var p = a.min/1440*100;
+    pins += '<button class="tl-pin '+(a.cls==="rose"?"ro":(a.cls==="violet"?"vi":""))+'" '+
+      'style="left:'+p.toFixed(3)+'%" data-alert="'+a.id+'" title="'+esc(a.hhmm+" "+a.name)+'"></button>';
+  });
+  $("tlPins").innerHTML = pins;
+}
+
+function renderTime(){
+  var p = S.simMin/LOOP_MIN*100;
+  $("tlFill").style.width = p.toFixed(2)+"%";
+  $("tlRange").value = Math.round(S.simMin);
+  var sc = $("simClock");
+  if (sc) sc.textContent = hhmm(S.simMin);
+  if (S.nightLock) return;
+  var night = S.simMin < 6*60 || S.simMin > 19*60;
+  if (S.night !== night){
+    S.night = night;
+    if (S.ready && GL.setDayNight) GL.setDayNight(!night);
+  }
+}
+
+function toggleNight(){
+  S.nightLock = true;
+  S.night = !S.night;
+  if (S.ready && GL.setDayNight) GL.setDayNight(!S.night);
+  toast(S.night ? "已切到夜间视图" : "已切到白天视图");
+}
+
+function toggleExplode(){
+  if (S.scene !== "campus") setScene("campus");
+  S.explode = S.explode ? 0 : 1;
+  if (S.ready && GL.ok){
+    if (S.explode) GL.flyTo([0, 4.6, 0], 56, GL.ctl.theta, 0.86, 700);
+    else GL.flyTo(SCENE_CAM.campus.target, SCENE_CAM.campus.radius, SCENE_CAM.campus.theta, SCENE_CAM.campus.phi, 600);
+  }
+  toast(S.explode ? "楼层拆解：2F 与屋面分离" : "已合并");
+}
+
+/* 真实时钟 */
+function tickClock(){
+  var d = new Date();
+  $("clock").textContent = pad2(d.getHours())+":"+pad2(d.getMinutes())+":"+pad2(d.getSeconds());
+}
+
+/* ============================================================
+   4. 三维引擎
+   ------------------------------------------------------------
+   - 一个 renderer / 一个 scene，三套 group 切换（不重建上下文）
+   - 只做必要的 GLSL：地面网格、天空渐变、脉冲环、流动光点
+   - 相机是自写的球面轨道 + tween，不引 OrbitControls（少一个依赖，
+     也方便"告警定位"时精确飞到某个点位）
+   - 无 WebGL2 时由第 6 节平面降级接手
+   ============================================================ */
+var GL = {
+  ok:false, renderer:null, scene:null, camera:null,
+  groups:{}, pickables:[], labels:[], parts:[], beacons:{}, alarmRings:[],
+  ctl:{ theta:-0.86, phi:1.02, radius:40, target:null },
+  tween:null, clock:null, raf:0,
+  sel:null, sceneKey:"campus", low:false,
+  fpsT0:0, fpsN:0, fpsShown:0, t0:0, readyGuard:false,
+  W:0, H:0, day:true, objects:{},
+
+  /* ---------- 初始化 ---------- */
+  init:function(){
+    var canvas = $("gl");
+    var test = document.createElement("canvas");
+    var ctx2 = test.getContext("webgl2");
+    if (!ctx2) throw new Error("WebGL2 unavailable");
+
+    var THREE = window.THREE;
+    if (!THREE) throw new Error("three.js not loaded");
+
+    GL.ctl.target = new THREE.Vector3(0,2.6,0);
+    GL.renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true, alpha:false, powerPreference:"high-performance" });
+    GL.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.75));
+    GL.renderer.setClearColor(0x04080c, 1);
+    GL.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    GL.renderer.toneMappingExposure = 1.28;
+
+    GL.scene = new THREE.Scene();
+    GL.scene.fog = new THREE.Fog(0x04080c, 62, 165);
+    GL.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+
+    GL.makeSky();
+    GL.makeLights();
+    GL.makeGround();
+
+    GL.groups.campus = new THREE.Group();
+    GL.groups.floor  = new THREE.Group();
+    GL.groups.link   = new THREE.Group();
+    GL.scene.add(GL.groups.campus, GL.groups.floor, GL.groups.link);
+
+    buildCampus(GL.groups.campus);
+    buildFloor(GL.groups.floor);
+    buildLink(GL.groups.link);
+
+    GL.groups.floor.visible = false;
+    GL.groups.link.visible = false;
+    GL.objects.campus = GL.groups.campus;
+    GL.objects.floor = GL.groups.floor;
+    GL.objects.link = GL.groups.link;
+
+    GL.clock = new THREE.Clock();
+    GL.bindPointer();
+    GL.resize();
+    if (window.ResizeObserver){
+      new ResizeObserver(GL.resize).observe($("stage"));
+    }else{
+      window.addEventListener("resize", GL.resize);
+    }
+    GL.t0 = performance.now();
+    GL.raf = requestAnimationFrame(GL.frame);
+    GL.ok = true;
+
+    GL.flyTo(SCENE_CAM.campus.target, SCENE_CAM.campus.radius,
+             SCENE_CAM.campus.theta, SCENE_CAM.campus.phi, 0);
+  },
+
+  /* ---------- 天空 / 灯光 / 地面 ---------- */
+  makeSky:function(){
+    var THREE = window.THREE;
+    var geo = new THREE.SphereGeometry(240, 32, 20);
+    var mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite:false, fog:false,
+      uniforms:{ uTop:{value:new THREE.Color(0x071119)}, uBot:{value:new THREE.Color(0x030609)},
+                 uGlow:{value:new THREE.Color(0x0c2b30)} },
+      vertexShader:
+        "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+      fragmentShader:
+        "uniform vec3 uTop; uniform vec3 uBot; uniform vec3 uGlow; varying vec3 vP;"+
+        "void main(){ float h = clamp(normalize(vP).y * 0.5 + 0.5, 0.0, 1.0);"+
+        " vec3 c = mix(uBot, uTop, pow(h, 0.85));"+
+        " float horizon = exp(-pow((h - 0.5) * 7.0, 2.0));"+
+        " c += uGlow * horizon * 0.55;"+
+        " gl_FragColor = vec4(c, 1.0); }"
+    });
+    GL.scene.add(new THREE.Mesh(geo, mat));
+    GL.objects.skyMat = mat;
+  },
+
+  makeLights:function(){
+    var THREE = window.THREE;
+    var hemi = new THREE.HemisphereLight(0x86e6dc, 0x0a1218, 0.95);
+    var key = new THREE.DirectionalLight(0xb9ecff, 1.65);
+    key.position.set(22, 30, 16);
+    var warm = new THREE.DirectionalLight(0xffcf9a, 0.45);
+    warm.position.set(-18, 12, -14);
+    var fill = new THREE.DirectionalLight(0x2c6f78, 0.7);
+    fill.position.set(0, 8, 30);
+    GL.scene.add(hemi, key, warm, fill);
+    GL.objects.lights = { hemi:hemi, key:key, warm:warm, fill:fill };
+  },
+
+  makeGround:function(){
+    var THREE = window.THREE;
+    var geo = new THREE.PlaneGeometry(150, 120, 1, 1);
+    geo.rotateX(-Math.PI/2);
+    var mat = new THREE.ShaderMaterial({
+      transparent:true, depthWrite:false,
+      uniforms:{
+        uTime:{ value:0 },
+        uLine:{ value:new THREE.Color(0x2a9a92) },
+        uLine2:{ value:new THREE.Color(0x155054) },
+        uBase:{ value:new THREE.Color(0x050d12) },
+        uAccent:{ value:new THREE.Color(0x42d6c4) }
+      },
+      vertexShader:
+        "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz;"+
+        " gl_Position = projectionMatrix * viewMatrix * w; }",
+      fragmentShader:
+        "uniform float uTime; uniform vec3 uLine; uniform vec3 uLine2; uniform vec3 uBase; uniform vec3 uAccent;"+
+        "varying vec3 vW;"+
+        "float grid(vec2 p, float s){ vec2 q = p / s; vec2 g = abs(fract(q - 0.5) - 0.5) / fwidth(q);"+
+        " float l = min(g.x, g.y); return 1.0 - min(l, 1.0); }"+
+        "void main(){"+
+        " float d = length(vW.xz);"+
+        " float fade = smoothstep(44.0, 9.0, d);"+
+        " float minor = grid(vW.xz, 1.0) * 0.14;"+
+        " float major = grid(vW.xz, 5.0) * 0.40;"+
+        " vec3 c = uBase + (uLine2 * minor + uLine * major) * fade;"+
+        " float ring = smoothstep(0.86, 1.0, sin(d * 0.24 - uTime * 0.55) * 0.5 + 0.5);"+
+        " c += uAccent * ring * 0.035 * fade;"+
+        " float vign = smoothstep(70.0, 22.0, d);"+
+        " gl_FragColor = vec4(c, clamp(0.34 + vign * 0.66, 0.0, 1.0));"+
+        "}"
+    });
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.position.y = 0;
+    GL.scene.add(mesh);
+    GL.objects.groundMat = mat;
+  },
+
+  /* ---------- 夜/日 ---------- */
+  setDayNight:function(isDay){
+    GL.day = !!isDay;
+    var L = GL.objects.lights;
+    if (L){
+      L.hemi.intensity = isDay ? 0.95 : 0.55;
+      L.key.intensity  = isDay ? 1.65 : 0.85;
+      L.warm.intensity = isDay ? 0.45 : 0.30;
+      L.fill.intensity = isDay ? 0.70 : 0.50;
+    }
+    if (GL.objects.groundMat){
+      GL.objects.groundMat.uniforms.uLine.value.setHex(isDay ? 0x1d6e6c : 0x14484c);
+      GL.objects.groundMat.uniforms.uAccent.value.setHex(isDay ? 0x42d6c4 : 0x2c8f8a);
+    }
+    if (GL.objects.skyMat){
+      GL.objects.skyMat.uniforms.uTop.value.setHex(isDay ? 0x071119 : 0x04080d);
+      GL.objects.skyMat.uniforms.uGlow.value.setHex(isDay ? 0x0c2b30 : 0x0a1f24);
+    }
+    if (GL.scene.fog) GL.scene.fog.color.setHex(isDay ? 0x04080c : 0x03060a);
+    GL.renderer.setClearColor(isDay ? 0x04080c : 0x03060a, 1);
+  },
+
+  /* ---------- 标签 ---------- */
+  label:function(text, pos, cls, show){
+    var el = document.createElement("div");
+    el.className = "lb" + (cls ? " " + cls : "");
+    el.innerHTML = text;
+    $("labels").appendChild(el);
+    var item = { el:el, pos:pos, show:show || function(){ return true; }, on:true };
+    GL.labels.push(item);
+    return item;
+  },
+
+  /* ---------- 相机 ---------- */
+  applyCam:function(){
+    var THREE = window.THREE, c = GL.ctl;
+    var sp = Math.sin(c.phi), cp = Math.cos(c.phi);
+    GL.camera.position.set(
+      c.target.x + c.radius * sp * Math.sin(c.theta),
+      c.target.y + c.radius * cp,
+      c.target.z + c.radius * sp * Math.cos(c.theta)
+    );
+    GL.camera.lookAt(c.target);
+  },
+
+  flyTo:function(target, radius, theta, phi, dur){
+    var THREE = window.THREE;
+    var from = {
+      x:GL.ctl.target.x, y:GL.ctl.target.y, z:GL.ctl.target.z,
+      radius:GL.ctl.radius, theta:GL.ctl.theta, phi:GL.ctl.phi
+    };
+    var to = {
+      x:target[0], y:target[1], z:target[2],
+      radius:radius, theta:theta, phi:phi
+    };
+    if (!dur){ 
+      GL.ctl.target.set(to.x, to.y, to.z);
+      GL.ctl.radius = to.radius; GL.ctl.theta = to.theta; GL.ctl.phi = to.phi;
+      GL.applyCam();
+      return;
+    }
+    GL.tween = { from:from, to:to, t0:performance.now(), dur:dur };
+  },
+
+  updateTween:function(now){
+    var tw = GL.tween;
+    if (!tw) return;
+    var k = clamp((now - tw.t0) / tw.dur, 0, 1);
+    var e = k<0.5 ? 4*k*k*k : 1 - Math.pow(-2*k+2,3)/2;
+    var f = tw.from, t = tw.to;
+    GL.ctl.target.set(f.x+(t.x-f.x)*e, f.y+(t.y-f.y)*e, f.z+(t.z-f.z)*e);
+    GL.ctl.radius = f.radius+(t.radius-f.radius)*e;
+    GL.ctl.theta  = f.theta +(t.theta -f.theta )*e;
+    GL.ctl.phi    = f.phi   +(t.phi   -f.phi   )*e;
+    if (k>=1) GL.tween = null;
+    GL.applyCam();
+  },
+
+  flyToSel:function(sel){
+    if (!sel) return;
+    if (sel.kind==="cam"){
+      var c = camById(sel.id);
+      if (c) GL.flyTo([c.pos[0], c.pos[1], c.pos[2]], GL.sceneKey==="floor" ? 16 : 21, GL.ctl.theta, 0.98, 620);
+    }else if (sel.kind==="alert"){
+      var a = alertById(sel.id);
+      if (a && ALERT_POS[a.id]) GL.flyTo(ALERT_POS[a.id], 13, GL.ctl.theta, 0.92, 620);
+    }
+  },
+
+  focusCam:function(c){
+    var dir = camDir(c);
+    var t = [c.pos[0] + dir.x*3.5, 2.4, c.pos[2] + dir.z*3.5];
+    GL.flyTo(t, 30, SCENE_CAM[GL.sceneKey].theta, 0.84, 700);
+  },
+
+  focusAlert:function(a){
+    if (!ALERT_POS[a.id]) return;
+    GL.flyTo(ALERT_POS[a.id], 22, SCENE_CAM[GL.sceneKey].theta, 0.84, 760);
+  },
+
+  /* ---------- 场景切换 ---------- */
+  showScene:function(key){
+    if (!GL.ok) return;
+    GL.sceneKey = key;
+    ["campus","floor","link"].forEach(function(k){
+      if (GL.groups[k]) GL.groups[k].visible = (k===key);
+    });
+    var p = SCENE_CAM[key];
+    if (p) GL.flyTo(p.target, p.radius, p.theta, p.phi, 780);
+    GL.flyPickables();
+    GL.sel = null;
+  },
+
+  /* ---------- 选择高亮 ---------- */
+  select:function(sel){
+    GL.sel = sel;
+    GL.groups.campus.traverse(function(o){
+      if (o.userData && o.userData.camMarker){
+        var c = camById(o.userData.camMarker);
+        var on = sel && sel.kind==="cam" && sel.id===c.id;
+        o.scale.setScalar(on ? 1.65 : 1);
+        if (o.material) o.material.opacity = on ? 1 : 0.9;
+      }
+      if (o.userData && o.userData.camCone){
+        var cc = camById(o.userData.camCone);
+        var on2 = sel && sel.kind==="cam" && sel.id===cc.id;
+        o.material.opacity = on2 ? 0.16 : (cc.civil ? 0.038 : 0.026);
+      }
+    });
+    GL.groups.floor.traverse(function(o){
+      if (o.userData && o.userData.camMarker){
+        var c = camById(o.userData.camMarker);
+        var on = sel && sel.kind==="cam" && sel.id===c.id;
+        o.scale.setScalar(on ? 1.65 : 1);
+      }
+      if (o.userData && o.userData.camCone){
+        var cc = camById(o.userData.camCone);
+        var on2 = sel && sel.kind==="cam" && sel.id===cc.id;
+        o.material.opacity = on2 ? 0.16 : (cc.civil ? 0.038 : 0.026);
+      }
+    });
+    GL.groups.link.traverse(function(o){
+      if (o.userData && o.userData.node){
+        var on = sel && sel.kind==="node" && sel.id===o.userData.node;
+        o.scale.setScalar(on ? 1.14 : 1);
+      }
+    });
+    if (GL.objects.skeleton){
+      GL.objects.skeleton.visible = !!(sel && sel.kind==="alert");
+      if (GL.objects.skeleton.visible && sel){
+        var a = alertById(sel.id);
+        if (a && ALERT_POS[a.id]) GL.objects.skeleton.position.set(ALERT_POS[a.id][0], ALERT_POS[a.id][1], ALERT_POS[a.id][2]);
+      }
+    }
+  },
+
+  /* ---------- 拾取 ---------- */
+  flyPickables:function(){
+    var g = GL.groups[GL.sceneKey];
+    GL.pickables = [];
+    if (!g) return;
+    g.traverse(function(o){
+      if (o.userData && (o.userData.camMarker || o.userData.alert || o.userData.node)) GL.pickables.push(o);
+    });
+  },
+
+  pick:function(clientX, clientY){
+    var THREE = window.THREE;
+    var r = GL.renderer.domElement.getBoundingClientRect();
+    var nx = ((clientX - r.left) / r.width) * 2 - 1;
+    var ny = -((clientY - r.top) / r.height) * 2 + 1;
+    var ray = new THREE.Raycaster();
+    ray.setFromCamera({ x:nx, y:ny }, GL.camera);
+    var hits = ray.intersectObjects(GL.pickables, false);
+    if (!hits.length) return null;
+    var u = hits[0].object.userData;
+    if (u.camMarker) return { kind:"cam", id:u.camMarker };
+    if (u.alert) return { kind:"alert", id:u.alert };
+    if (u.node) return { kind:"node", id:u.node };
+    return null;
+  },
+
+  hover:function(clientX, clientY){
+    if (!GL.ok) return;
+    var hit = GL.pick(clientX, clientY);
+    GL.renderer.domElement.style.cursor = hit ? "pointer" : "grab";
+  },
+
+  /* ---------- 指针 ---------- */
+  bindPointer:function(){
+    var el = GL.renderer.domElement;
+    var drag = false, lx=0, ly=0, moved=0, pointers={}, pinch0=0;
+
+    el.addEventListener("pointerdown", function(e){
+      el.setPointerCapture && el.setPointerCapture(e.pointerId);
+      pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+      var n = Object.keys(pointers).length;
+      if (n===1){ drag=true; lx=e.clientX; ly=e.clientY; moved=0; el.style.cursor="grabbing"; }
+      if (n===2) pinch0 = pinchDist(pointers);
+    });
+
+    el.addEventListener("pointermove", function(e){
+      if (pointers[e.pointerId]) pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+      var n = Object.keys(pointers).length;
+      if (n>=2){
+        var d = pinchDist(pointers);
+        if (pinch0>0){
+          GL.ctl.radius = clamp(GL.ctl.radius * (pinch0/d), 14, 78);
+          GL.applyCam();
+        }
+        pinch0 = d;
+        return;
+      }
+      if (!drag) { if (GL.lastHover && performance.now()-GL.lastHover<70) return;
+        GL.lastHover = performance.now(); GL.hover(e.clientX, e.clientY); return; }
+      var dx = e.clientX-lx, dy = e.clientY-ly;
+      moved += Math.abs(dx)+Math.abs(dy);
+      lx = e.clientX; ly = e.clientY;
+      GL.ctl.theta -= dx * 0.0052;
+      GL.ctl.phi = clamp(GL.ctl.phi - dy * 0.0042, 0.42, 1.40);
+      GL.applyCam();
+    });
+
+    function up(e){
+      delete pointers[e.pointerId];
+      var n = Object.keys(pointers).length;
+      if (n===0){
+        if (drag && moved < 7){
+          var hit = GL.pick(e.clientX, e.clientY);
+          if (hit) select(hit.kind, hit.id, { fly:false });
+          else if (GL.sel) select(null);
+        }
+        drag = false; el.style.cursor = "grab"; pinch0 = 0;
+      }
+    }
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+
+    el.addEventListener("wheel", function(e){
+      e.preventDefault();
+      GL.ctl.radius = clamp(GL.ctl.radius * (1 + e.deltaY*0.0011), 14, 78);
+      GL.applyCam();
+    }, { passive:false });
+
+    el.addEventListener("dblclick", function(){
+      var p = SCENE_CAM[GL.sceneKey];
+      if (p) GL.flyTo(p.target, p.radius, p.theta, p.phi, 600);
+    });
+
+    function pinchDist(ps){
+      var k = Object.keys(ps); if (k.length<2) return 0;
+      var a=ps[k[0]], b=ps[k[1]];
+      return Math.hypot(a.x-b.x, a.y-b.y) || 1;
+    }
+    GL.applyCam();
+  },
+
+  /* ---------- 尺寸 ---------- */
+  resize:function(){
+    if (!GL.renderer) return;
+    var r = $("stage").getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    GL.W = r.width; GL.H = r.height;
+    GL.renderer.setSize(r.width, r.height, false);
+    GL.camera.aspect = r.width / r.height;
+    GL.camera.updateProjectionMatrix();
+  },
+
+  /* ---------- 每帧 ---------- */
+  frame:function(now){
+    GL.raf = requestAnimationFrame(GL.frame);
+    var dt = GL.clock.getDelta();
+    dt = Math.min(dt, 0.05);
+    if (document.hidden) return;
+
+    if (S.playing && !S.calm){
+      var prev = S.simMin;
+      S.simMin = (S.simMin + dt * BASE_RATE * S.speed) % LOOP_MIN;
+      if (S.simMin < prev) prev -= LOOP_MIN;
+      for (var i=0;i<ALERTS.length;i++){
+        var a = ALERTS[i];
+        if (prev < a.min && S.simMin >= a.min) GL.fireAlert(a);
+      }
+      renderTime();
+    }
+
+    GL.updateTween(now);
+    var adt = (S.playing && !S.calm) ? dt : 0;
+    updateScenes(dt, adt, now);
+    GL.updateLabels();
+    GL.renderer.render(GL.scene, GL.camera);
+    GL.fps(now);
+  },
+
+  fireAlert:function(a){
+    GL.pulse(a.id);
+    var c = camById(a.cam);
+    toast(a.hhmm + " " + a.name + (c ? " · " + c.name : ""));
+  },
+
+  pulse:function(id){
+    var b = GL.beacons[id];
+    if (!b) return;
+    b.userData.pulse = performance.now();
+  },
+
+  updateLabels:function(){
+    var THREE = window.THREE;
+    var v = new THREE.Vector3();
+    var w = GL.W, h = GL.H;
+    for (var i=0;i<GL.labels.length;i++){
+      var L = GL.labels[i];
+      var show = L.show();
+      if (!show){ if (!L.el.hidden){ L.el.hidden = true; } continue; }
+      v.copy(L.pos).project(GL.camera);
+      if (v.z > 1 || v.z < -1){ if (!L.el.hidden) L.el.hidden = true; continue; }
+      var x = (v.x*0.5+0.5)*w, y = (-v.y*0.5+0.5)*h;
+      if (x < -120 || x > w+120 || y < -40 || y > h+40){ if (!L.el.hidden) L.el.hidden = true; continue; }
+      if (L.el.hidden) L.el.hidden = false;
+      L.el.style.transform = "translate3d("+x.toFixed(1)+"px,"+y.toFixed(1)+"px,0) translate(-50%,-118%)";
+    }
+  },
+
+  fps:function(now){
+    if (!GL.fpsT0){ GL.fpsT0 = now; GL.fpsN = 0; return; }
+    GL.fpsN++;
+    if (now - GL.fpsT0 >= 1000){
+      var f = Math.round(GL.fpsN*1000/(now-GL.fpsT0));
+      GL.fpsShown = f;
+      GL.fpsN = 0; GL.fpsT0 = now;
+      var el = $("fps");
+      if (!el.hidden) el.textContent = f + " FPS";
+      if (!GL.low && !S.calm && now-GL.t0 > 4000 && f < 26){
+        GL.low = true;
+        GL.renderer.setPixelRatio(1);
+        GL.resize();
+        /* 不弹提示：演示现场弹「性能不足」只会打断讲解，降级本身是静默的 */
+        if (window.console && console.info) console.info("[twin] 已自动降低渲染精度（" + f + " FPS）");
+      }
+    }
+  },
+
+  onSimTime:function(min){
+    var night = min < 6*60 || min > 19*60;
+    if (night === GL.day) GL.setDayNight(!night);
+  }
+};
+
+/* ============================================================
+   5. 三套场景
+   ------------------------------------------------------------
+   坐标：1 单位 = 1 米，y 向上，建筑正立面朝 +z
+   主楼 x[-12,12] z[-6,6]，两层各 3.2 m
+   西翼 x[-23,-13] z[-5,5]（1F 食堂/厨房，2F 活动室/休息区）
+   东附楼 x[13,19] z[1,7]（值班室 / 消防控制室）
+   后院 x[13,19] z[-9,0]
+   ============================================================ */
+var SCENE_CAM = {
+  campus:{ target:[0,2.2,0],   radius:46, theta:-0.88, phi:0.94 },
+  floor: { target:[-5,3.8,0],  radius:28, theta:-0.60, phi:0.88 },
+  link:  { target:[-4,4.2,0],  radius:38, theta:-0.42, phi:1.06 }
+};
+
+var ALERT_POS = {
+  "A-206":[7.4,3.30,-4.0],
+  "A-207":[3.0,3.30,-2.0],
+  "A-205":[-7.0,3.30,-1.2]
+};
+
+function camDir(c){
+  return { x:Math.sin(c.yaw), z:Math.cos(c.yaw) };
+}
+
+/* ---------- 小工具 ---------- */
+function stdMat(color, opts){
+  var THREE = window.THREE;
+  return new THREE.MeshStandardMaterial(Object.assign({
+    color:color, roughness:.72, metalness:.28
+  }, opts||{}));
+}
+function glassMat(color, opacity){
+  var THREE = window.THREE;
+  return new THREE.MeshStandardMaterial({
+    color:color, roughness:.88, metalness:.12,
+    emissive:0x0a2b2f, emissiveIntensity:.35,
+    transparent:true, opacity:opacity, depthWrite:false,
+    side:THREE.FrontSide
+  });
+}
+function addBox(group, w, h, d, x, y, z, mat, edgeColor, edgeOpacity, edgeInset){
+  var THREE = window.THREE;
+  var geo = new THREE.BoxGeometry(w, h, d);
+  var mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y, z);
+  group.add(mesh);
+  if (edgeColor !== null && edgeColor !== undefined){
+    var eg = new THREE.EdgesGeometry(geo);
+    var line = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({
+      color:edgeColor, transparent:true, opacity:edgeOpacity===undefined?0.42:edgeOpacity
+    }));
+    line.position.copy(mesh.position);
+    if (edgeInset) line.scale.set(1.001,1.001,1.001);
+    group.add(line);
+  }
+  return mesh;
+}
+function edgeOf(mesh, color, opacity){
+  var THREE = window.THREE;
+  var line = new THREE.LineSegments(
+    new THREE.EdgesGeometry(mesh.geometry),
+    new THREE.LineBasicMaterial({ color:color, transparent:true, opacity:opacity===undefined?0.5:opacity })
+  );
+  line.position.copy(mesh.position);
+  line.rotation.copy(mesh.rotation);
+  return line;
+}
+
+function addTree(group, x, z, s){
+  var THREE = window.THREE;
+  s = s || 1;
+  var trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(.08*s, .11*s, .9*s, 6),
+    stdMat(0x1b2a2e, { roughness:.9, metalness:0 })
+  );
+  trunk.position.set(x, .45*s, z);
+  group.add(trunk);
+  var crown = new THREE.Mesh(
+    new THREE.ConeGeometry(.62*s, 1.7*s, 7),
+    stdMat(0x123a34, { roughness:.95, metalness:0, transparent:true, opacity:.85 })
+  );
+  crown.position.set(x, 1.55*s, z);
+  group.add(crown);
+  var edge = edgeOf(crown, 0x2f8f7c, .28);
+  edge.position.copy(crown.position);
+  group.add(edge);
+}
+
+/* 2F/1F 房间隔断：两套场景共用，保证"剖层"和"园区"不是两个世界 */
+function addPartitions(g, Y){
+  var THREE = window.THREE;
+
+  /* 走廊地面 + 房间地板：比纯线框更容易读"层" */
+  addBox(g, 21, .03, 2, -2.5, Y+.015, 0,
+    stdMat(0x17424b, { roughness:.8, emissive:0x0b3b3f, emissiveIntensity:.35 }),
+    0x42d6c4, .5);
+
+  var xs = [-12,-8,-4,0,4,8];
+  for (var i=0;i<xs.length-1;i++){
+    var x0 = xs[i], x1 = xs[i+1], wRoom = x1-x0;
+    [1,-1].forEach(function(zSide){
+      addBox(g, wRoom-.25, .02, 4.6, x0 + wRoom/2, Y+.01, zSide*3.5,
+        stdMat(0x0e252c, { roughness:.9 }), 0x1c5a5c, .28, true);
+      addBox(g, wRoom*.52, .82, .1, x0 + wRoom*.26, Y+.41, zSide,
+        stdMat(0x173a42, { transparent:true, opacity:.8 }), 0x3fd0c0, .42);
+      addBox(g, .1, .82, 4.9, x0, Y+.41, zSide + (zSide>0?2.45:-2.45),
+        stdMat(0x173a42, { transparent:true, opacity:.8 }), 0x3fd0c0, .42);
+    });
+  }
+
+  /* 走廊灯带：给剖层一个"有人维护"的现场感 */
+  [0.92, -0.92].forEach(function(z){
+    var lamp = new THREE.Mesh(
+      new THREE.BoxGeometry(20.6, .03, .06),
+      new THREE.MeshBasicMaterial({ color:0x42d6c4, transparent:true, opacity:.42,
+        blending:THREE.AdditiveBlending, depthWrite:false })
+    );
+    lamp.position.set(-2.5, Y+.06, z);
+    g.add(lamp);
+  });
+
+  /* 几个家具体块：让玻璃盒子里有尺度参照 */
+  addBox(g, 1.7, .5, .8, 6.2, Y+.25, .0, stdMat(0x13383f), 0x42d6c4, .4);
+  addBox(g, 1.2, .07, 1.2, -17, Y+.36, 1.6, stdMat(0x12333a), 0x2f8f8a, .25);
+  addBox(g, 1.2, .07, 1.2, -20, Y+.36, -1.6, stdMat(0x12333a), 0x2f8f8a, .25);
+  addBox(g, 2.4, .55, .8, -5, Y+.28, 4.2, stdMat(0x13383f), 0x42d6c4, .35);
+}
+
+/* 西翼（食堂/厨房 · 活动室/休息区）内部：剖层和园区两处都用 */
+function addWingDetail(g, Y, isUpper){
+  var THREE = window.THREE;
+  /* 中隔墙（留门洞） */
+  addBox(g, .1, .82, 4.2, -17, Y+.41, -2.4, stdMat(0x173a42, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, .1, .82, 4.2, -17, Y+.41, 2.4, stdMat(0x173a42, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+
+  if (isUpper){
+    /* 活动室：桌椅组 + 休息区沙发 */
+    [[-20.5,1.6],[-19,3.2],[-21,-1.8]].forEach(function(p){
+      addBox(g, 1.0, .06, 1.0, p[0], Y+.42, p[1], stdMat(0x12333a), 0x2f8f8a, .3);
+      addBox(g, 1.0, .1, .18, p[0], Y+.24, p[1]-.52, stdMat(0x13383f), 0x2f8f8a, .25);
+    });
+    addBox(g, 1.9, .38, .8, -14.6, Y+.2, -3.2, stdMat(0x13383f), 0x42d6c4, .35);
+    addBox(g, 1.2, .3, .8, -14.6, Y+.16, -1.6, stdMat(0x13383f), 0x42d6c4, .3);
+  }else{
+    /* 食堂：四张桌；厨房：操作台 + 排烟罩 */
+    [[-21,2.2],[-18.4,2.2],[-21,-2.2],[-18.4,-2.2]].forEach(function(p){
+      addBox(g, 1.15, .05, 1.15, p[0], Y+.4, p[1], stdMat(0x12333a), 0x2f8f8a, .28);
+      addBox(g, .12, .4, .12, p[0], Y+.2, p[1], stdMat(0x12333a), 0x2f8f8a, .18);
+    });
+    addBox(g, 3.2, .55, .8, -14.4, Y+.28, 3.6, stdMat(0x13383f), 0x42d6c4, .35);
+    addBox(g, 3.2, .55, .8, -14.4, Y+.28, -3.6, stdMat(0x13383f), 0x42d6c4, .35);
+    addBox(g, 3.4, .06, .6, -14.4, Y+2.0, 3.6, stdMat(0x1b4a52, { transparent:true, opacity:.5 }), 0x42d6c4, .3);
+  }
+}
+
+/* ---------- 相机标记 ---------- */
+function camColor(c){
+  if (isOffline(c)) return 0x66707d;
+  if (camAlarm(c)) return 0xe56a5b;
+  if (c.st==="spare") return 0x9a8be6;
+  if (c.civil) return 0xe8ac4c;
+  return 0x42d6c4;
+}
+
+function addCamMarker(group, c, opts){
+  var THREE = window.THREE;
+  opts = opts || {};
+  var dir = camDir(c);
+  var col = camColor(c);
+  var off = isOffline(c);
+  var al = camAlarm(c);
+  var baseY = c.floor === "2F" ? 3.34 : (c.floor === "1F" ? 0.03 : 0.06);
+
+  var marker = new THREE.Mesh(
+    new THREE.OctahedronGeometry(off ? .2 : .24, 0),
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity: off ? .55 : .92 })
+  );
+  marker.position.set(c.pos[0], c.pos[1], c.pos[2]);
+  marker.userData.camMarker = c.id;
+  group.add(marker);
+
+  var coneH = Math.min(c.range, 8.5);
+  var coneR = Math.tan(c.fov * Math.PI / 360) * coneH;
+  var cg = new THREE.ConeGeometry(coneR, coneH, 26, 1, true);
+  cg.translate(0, -coneH/2, 0);
+  /* 覆盖锥只表达"看哪"，不参与状态配色：否则告警点位会拖出一大块红色 */
+  var coneCol = c.civil ? 0xe8ac4c : (c.st==="spare" ? 0x9a8be6 : 0x42d6c4);
+  var cone = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({
+    color:coneCol, transparent:true, opacity: off ? 0 : (c.civil ? 0.038 : 0.026),
+    side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending
+  }));
+  cone.position.set(c.pos[0], c.pos[1], c.pos[2]);
+  var q = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0,-1,0), new THREE.Vector3(dir.x, 0, dir.z).normalize()
+  );
+  cone.quaternion.copy(q);
+  cone.userData.camCone = c.id;
+  cone.visible = !off;                 /* 离线设备不画覆盖锥 */
+  group.add(cone);
+
+  /* 底部光环 + 立柱，方便在大屏上找到点位 */
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(.42, .56, 28),
+    new THREE.MeshBasicMaterial({
+      color:col, transparent:true, opacity: off ? .3 : .55, side:THREE.DoubleSide,
+      depthWrite:false, blending:THREE.AdditiveBlending
+    })
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.set(c.pos[0], baseY + .02, c.pos[2]);
+  group.add(ring);
+
+  var poleH = Math.max(.2, c.pos[1] - baseY);
+  var pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(.012, .012, poleH, 4),
+    new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity: off ? .1 : .18 })
+  );
+  pole.position.set(c.pos[0], baseY + poleH/2, c.pos[2]);
+  group.add(pole);
+
+  /* 离线：水平交叉 × + 常驻「离线」标签 */
+  if (off){
+    var xMat = new THREE.MeshBasicMaterial({ color:0xaab4c0, transparent:true, opacity:.8 });
+    [-1, 1].forEach(function(s){
+      var bar = new THREE.Mesh(new THREE.BoxGeometry(.52, .05, .06), xMat);
+      bar.position.set(c.pos[0], c.pos[1], c.pos[2]);
+      bar.rotation.y = s * Math.PI/4;
+      group.add(bar);
+    });
+    GL.label('<i>'+esc(c.code)+'</i>离线',
+      new THREE.Vector3(c.pos[0], c.pos[1] + .5, c.pos[2]), "off",
+      function(){ return GL.sceneKey === opts.scene; });
+  }
+
+  /* 有告警：点位底部红环；待处置脉冲，已处置静态 */
+  if (al){
+    var ar = new THREE.Mesh(
+      new THREE.RingGeometry(.48, .62, 32),
+      new THREE.MeshBasicMaterial({
+        color:0xe56a5b, transparent:true, opacity:.55, side:THREE.DoubleSide,
+        depthWrite:false, blending:THREE.AdditiveBlending
+      })
+    );
+    ar.rotation.x = -Math.PI/2;
+    ar.position.set(c.pos[0], baseY + .03, c.pos[2]);
+    group.add(ar);
+    GL.alarmRings.push({
+      mesh:ar, camId:c.id, phase:(c.id*.17)%1,
+      pending: al.state === "pending"
+    });
+  }
+
+  if (opts.label !== false){
+    GL.label('<i>'+esc(c.code)+'</i>'+esc(c.name),
+      new THREE.Vector3(c.pos[0], c.pos[1] + .45, c.pos[2]), "",
+      function(){
+        return GL.sceneKey===opts.scene && GL.sel && GL.sel.kind==="cam" && GL.sel.id===c.id;
+      });
+  }
+}
+
+/* ---------- 告警信标 ---------- */
+function addBeacon(group, a, sceneKey){
+  var THREE = window.THREE;
+  var p = ALERT_POS[a.id];
+  if (!p) return;
+  var col = a.cls === "rose" ? 0xe56a5b : (a.cls === "amber" ? 0xe8ac4c : 0x9a8be6);
+
+  var core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(.16, 0),
+    new THREE.MeshBasicMaterial({ color:col })
+  );
+  core.position.set(p[0], p[1]+.55, p[2]);
+  core.userData.alert = a.id;
+  group.add(core);
+
+  var pillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(.045, .045, 3.4, 8, 1, true),
+    new THREE.MeshBasicMaterial({
+      color:col, transparent:true, opacity:.22, side:THREE.DoubleSide,
+      depthWrite:false, blending:THREE.AdditiveBlending
+    })
+  );
+  pillar.position.set(p[0], p[1]+1.7, p[2]);
+  group.add(pillar);
+
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(.42, .56, 32),
+    new THREE.MeshBasicMaterial({
+      color:col, transparent:true, opacity:.7, side:THREE.DoubleSide,
+      depthWrite:false, blending:THREE.AdditiveBlending
+    })
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.set(p[0], p[1]+.03, p[2]);
+  group.add(ring);
+
+  GL.beacons[a.id] = core;
+  core.userData.ring = ring;
+  core.userData.pillar = pillar;
+  core.userData.t0 = performance.now();
+
+  GL.label('<i>'+esc(a.hhmm)+'</i>'+esc(a.name),
+    new THREE.Vector3(p[0], p[1]+1.0, p[2]), "",
+    function(){ return GL.sceneKey===sceneKey; });
+}
+
+/* ============================================================
+   5.1 场景 01 · 园区态势
+   ============================================================ */
+function buildCampus(g){
+  var THREE = window.THREE;
+
+  /* 场地 */
+  addBox(g, 30, .04, 22, 0, .02, 0, stdMat(0x081216, { roughness:.95, metalness:.05, transparent:true, opacity:.9 }), 0x184a4a, .18);
+  var plaza = addBox(g, 16, .05, 7, 0, .03, 12, stdMat(0x0a161b, { roughness:.9 }), 0x1a5a58, .3);
+  plaza.receiveShadow = false;
+
+  /* 主楼（1F 基座 / 2F 上层 / 屋面，可拆解） */
+  var base = addBox(g, 24, 3.2, 12, 0, 1.6, 0, glassMat(0x0b1a22, .40), 0x3fd0c0, .55);
+  var upper = addBox(g, 24, 3.2, 12, 0, 4.8, 0, glassMat(0x0b1a22, .32), 0x3fd0c0, .45);
+  var roof = addBox(g, 24.4, .18, 12.4, 0, 6.5, 0, stdMat(0x0d2228, { transparent:true, opacity:.34, depthWrite:false }), 0x42d6c4, .6);
+  var slab2 = addBox(g, 23.6, .12, 11.6, 0, 3.28, 0, stdMat(0x0a1a20, { transparent:true, opacity:.85 }), 0x2f8f8a, .4);
+
+  /* 立面分格：竖向窗框 + 楼层带，给建筑一个尺度感 */
+  var mull = new THREE.MeshBasicMaterial({ color:0x2fb9ab, transparent:true, opacity:.22 });
+  for (var mx=-9; mx<=9; mx+=3){
+    var v1 = new THREE.Mesh(new THREE.BoxGeometry(.05, 3.0, .05), mull);
+    v1.position.set(mx, 1.7, 6.02); g.add(v1);
+    var v2 = new THREE.Mesh(new THREE.BoxGeometry(.05, 3.0, .05), mull);
+    v2.position.set(mx, 4.9, 6.02); g.add(v2);
+  }
+  [1.55, 4.75].forEach(function(y){
+    var band = new THREE.Mesh(new THREE.BoxGeometry(23.6, .05, .05), mull);
+    band.position.set(0, y, 6.02); g.add(band);
+  });
+  [-6.02].forEach(function(z){
+    [1.55, 4.75].forEach(function(y){
+      var band = new THREE.Mesh(new THREE.BoxGeometry(23.6, .05, .05), mull);
+      band.position.set(0, y, z); g.add(band);
+    });
+  });
+
+  /* 西翼 */
+  var wBase = addBox(g, 10, 3.2, 10, -18, 1.6, 0, glassMat(0x0b1a22, .40), 0x3fd0c0, .5);
+  var wUpper = addBox(g, 10, 3.2, 10, -18, 4.8, 0, glassMat(0x0b1a22, .30), 0x3fd0c0, .42);
+  var wRoof = addBox(g, 10.4, .18, 10.4, -18, 6.5, 0, stdMat(0x0d2228, { transparent:true, opacity:.34, depthWrite:false }), 0x42d6c4, .55);
+
+  /* 东附楼 */
+  var east = addBox(g, 6, 3.6, 6, 16, 1.8, 4, glassMat(0x0b1a22, .42), 0x3fd0c0, .5);
+  var eRoof = addBox(g, 6.4, .16, 6.4, 16, 3.7, 4, stdMat(0x0d2228, { transparent:true, opacity:.34, depthWrite:false }), 0x42d6c4, .55);
+
+  /* 两层内部隔断：玻璃盒子里也要有"房间"，否则像空壳 */
+  addPartitions(g, 0.02);
+  addPartitions(g, 3.32);
+  addWingDetail(g, 0.02, false);
+  addWingDetail(g, 3.32, true);
+
+  /* 主入口雨棚 + 立柱 */
+  addBox(g, 8, .22, 3.2, 0, 3.7, 7.4, stdMat(0x0e262c, { transparent:true, opacity:.85 }), 0x42d6c4, .5);
+  [-3.4, 3.4].forEach(function(x){
+    addBox(g, .16, 3.6, .16, x, 1.8, 8.8, stdMat(0x123036), 0x42d6c4, .35);
+  });
+  addBox(g, 5.6, .06, .5, 0, .05, 9.4, stdMat(0x123036, { transparent:true, opacity:.8 }), 0x2fb9ab, .35);
+
+  /* 后院围墙 */
+  addBox(g, .16, 1.2, 9, 13.1, .6, -4.5, stdMat(0x0e2226, { transparent:true, opacity:.8 }), 0x2f8f8a, .25);
+  addBox(g, 6, 1.2, .16, 16, .6, -9, stdMat(0x0e2226, { transparent:true, opacity:.8 }), 0x2f8f8a, .25);
+  addBox(g, .16, 1.2, 9, 19, .6, -4.5, stdMat(0x0e2226, { transparent:true, opacity:.8 }), 0x2f8f8a, .25);
+
+  /* 绿植 */
+  [[-9,9.6,1],[9,9.6,.9],[-15.5,7.6,.8],[15.6,-10.4,.85],[10.8,-10.2,.7],[-24.4,6.4,.9],[-24.6,-6.6,.8],[22,7.6,.75]]
+    .forEach(function(t){ addTree(g, t[0], t[1], t[2]); });
+
+  /* 屋面设备（空调外机等，纯装饰，增强"建筑"感） */
+  addBox(g, 2.2, .5, 1.6, -6, 6.86, -2, stdMat(0x122a30), 0x2f8f8a, .3);
+  addBox(g, 1.6, .7, 1.6, 5, 6.96, -3, stdMat(0x122a30), 0x2f8f8a, .3);
+
+  /* 朝向箭头（北） */
+  var north = new THREE.Mesh(
+    new THREE.ConeGeometry(.35, 1.2, 4),
+    new THREE.MeshBasicMaterial({ color:0x42d6c4, transparent:true, opacity:.35 })
+  );
+  north.position.set(24, .5, -12);
+  north.rotation.x = Math.PI/2;
+  g.add(north);
+  GL.label('<i>N</i>', new THREE.Vector3(24, 1.2, -12), "zone", function(){ return GL.sceneKey==="campus"; });
+
+  /* 16 路点位 */
+  CAMS.forEach(function(c){ addCamMarker(g, c, { scene:"campus" }); });
+
+  /* 告警信标 */
+  ALERTS.forEach(function(a){ addBeacon(g, a, "campus"); });
+
+  /* 分区标签 */
+  ZONES.forEach(function(z){
+    GL.label('<span>'+esc(z.t)+'</span>', new THREE.Vector3(z.pos[0], z.pos[1], z.pos[2]), "zone",
+      function(){ return GL.sceneKey==="campus"; });
+  });
+
+  /* 拆解对象登记 */
+  GL.objects.explode = [
+    { obj:upper, dy:4.6 }, { obj:roof, dy:5.6 }, { obj:slab2, dy:3.6 },
+    { obj:wUpper, dy:4.6 }, { obj:wRoof, dy:5.6 }, { obj:eRoof, dy:2.4 }
+  ];
+}
+
+/* ============================================================
+   5.2 场景 02 · 楼层剖层（2F）
+   ============================================================ */
+function buildFloor(g){
+  var THREE = window.THREE;
+  var Y = 3.32;                     /* 2F 地面标高 */
+  var WALL = 0.95;                 /* 矮墙高度：剖切模型看得见房间 */
+
+  /* 楼板 */
+  addBox(g, 24.4, .16, 12.4, 0, Y-.08, 0, stdMat(0x102a32, { transparent:true, opacity:.95, emissive:0x0b2b2c, emissiveIntensity:.3 }), 0x3fd0c0, .55);
+  addBox(g, 10.4, .16, 10.4, -18, Y-.08, 0, stdMat(0x102a32, { transparent:true, opacity:.95, emissive:0x0b2b2c, emissiveIntensity:.3 }), 0x3fd0c0, .5);
+
+  /* 走廊 / 隔断 / 家具（与园区场景共用同一套） */
+  addPartitions(g, Y);
+  addWingDetail(g, Y, true);
+
+  /* 外墙（矮墙） */
+  addBox(g, 24.2, WALL, .14, 0, Y+WALL/2, 6, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, 24.2, WALL, .14, 0, Y+WALL/2, -6, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, .14, WALL, 12, -12.1, Y+WALL/2, 0, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, .14, WALL, 12, 12.1, Y+WALL/2, 0, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, 10.2, WALL, .14, -18, Y+WALL/2, 5, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, 10.2, WALL, .14, -18, Y+WALL/2, -5, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, .14, WALL, 10, -23.1, Y+WALL/2, 0, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+  addBox(g, .14, WALL, 10, -12.9, Y+WALL/2, 0, stdMat(0x14343c, { transparent:true, opacity:.8 }), 0x3fd0c0, .4);
+
+  /* 楼梯间（东侧） */
+  var stairX = 10, stairZ = -4.5;
+  addBox(g, 4, .12, 3, stairX, Y+.06, stairZ, stdMat(0x0e2429), 0x42d6c4, .4);
+  for (var s=0;s<6;s++){
+    addBox(g, .5, .14, 2.6, stairX-1.6+s*.55, Y+.12+s*.14, stairZ, stdMat(0x12333a), 0x2f8f8a, .2);
+  }
+  addBox(g, .14, WALL, 3, stairX-2.05, Y+WALL/2, stairZ, stdMat(0x0d2026, { transparent:true, opacity:.7 }), 0x256f6c, .22);
+
+  /* 房号（仅 208 门口，与告警口径对应） */
+  GL.label('<span>208 门口</span>', new THREE.Vector3(-2, Y+1.25, -1.15), "zone",
+    function(){ return GL.sceneKey==="floor"; });
+  GL.label('<span>护士站</span>', new THREE.Vector3(6.2, Y+1.15, 0), "zone",
+    function(){ return GL.sceneKey==="floor"; });
+
+  /* 分区标签 */
+  [["走廊",-6,0],["活动室",-20,1.5],["公共休息区",-15.5,-2.6],["楼梯间",10,-4.5]].forEach(function(z){
+    GL.label('<span>'+esc(z[0])+'</span>', new THREE.Vector3(z[1], Y+1.35, z[2]), "zone",
+      function(){ return GL.sceneKey==="floor"; });
+  });
+
+  /* 点位：2F 的 4 路 */
+  CAMS.filter(function(c){ return c.floor==="2F"; })
+      .forEach(function(c){ addCamMarker(g, c, { scene:"floor" }); });
+
+  /* 告警信标 */
+  ALERTS.forEach(function(a){ addBeacon(g, a, "floor"); });
+
+  /* 骨架线（选中告警时出现）：躺姿关键点，说明"骨架流"不是原图 */
+  var sk = [
+    [-.62,.05,0,  -.42,.05,0],
+    [-.42,.05,0,  -.36,.05,.18], [-.42,.05,0, -.36,.05,-.18],
+    [-.36,.05,.18, .10,.04,.12], [-.36,.05,-.18, .10,.04,-.12],
+    [.10,.04,.12, .60,.03,.15],  [.10,.04,-.12, .60,.03,-.15],
+    [.60,.03,.15, 1.0,.02,.16],  [.60,.03,-.15, 1.0,.02,-.16],
+    [-.36,.05,.18, -.36,.05,-.18], [.10,.04,.12, .10,.04,-.12]
+  ];
+  var verts = [];
+  sk.forEach(function(seg){ verts.push(seg[0],seg[1],seg[2], seg[3],seg[4],seg[5]); });
+  var sgeo = new THREE.BufferGeometry();
+  sgeo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  var skeleton = new THREE.LineSegments(sgeo, new THREE.LineBasicMaterial({
+    color:0xe56a5b, transparent:true, opacity:.95
+  }));
+  skeleton.visible = false;
+  g.add(skeleton);
+  GL.objects.skeleton = skeleton;
+
+  /* 移动的人（示意，不是真实定位） */
+  GL.objects.people = [];
+  var paths = [
+    { c:0x9a8be6, pts:[[-10.5,.2],[6.5,.2]],           sp:.55, t:0 },
+    { c:0x9a8be6, pts:[[-11.5,-.6],[2.5,-.6]],         sp:.42, t:.35 },
+    { c:0x9a8be6, pts:[[-4.5,.5],[7.5,.5]],            sp:.5,  t:.7 },
+    { c:0x42d6c4, pts:[[-11,.85],[8,.85]],             sp:1.05,t:.15 },
+    { c:0x42d6c4, pts:[[5,-.85],[-9,-.85]],            sp:.95, t:.55 }
+  ];
+  paths.forEach(function(p){
+    var THREE = window.THREE;
+    var body = new THREE.Mesh(
+      new THREE.CapsuleGeometry(.09,.36,4,8),
+      new THREE.MeshStandardMaterial({ color:p.c, emissive:p.c, emissiveIntensity:.25, roughness:.5 })
+    );
+    body.position.set(p.pts[0][0], Y+.3, p.pts[0][1]);
+    g.add(body);
+    var halo = new THREE.Mesh(
+      new THREE.RingGeometry(.16,.22,20),
+      new THREE.MeshBasicMaterial({ color:p.c, transparent:true, opacity:.35, side:THREE.DoubleSide, depthWrite:false })
+    );
+    halo.rotation.x = -Math.PI/2;
+    halo.position.set(p.pts[0][0], Y+.02, p.pts[0][1]);
+    g.add(halo);
+    GL.objects.people.push({ body:body, halo:halo, pts:p.pts, sp:p.sp, t:p.t, Y:Y });
+  });
+}
+
+/* ============================================================
+   5.3 场景 03 · 数据链路与合规边界
+   ============================================================ */
+function buildLink(g){
+  var THREE = window.THREE;
+  var NODE_COL = { cyan:0x42d6c4, green:0x5fbf7e, amber:0xe8ac4c, violet:0x9a8be6 };
+
+  /* 地面引导线 */
+  addBox(g, 40, .02, 14, -4, .01, 0, stdMat(0x061014, { transparent:true, opacity:.85 }), 0x143c40, .3);
+
+  /* 节点 */
+  LINK_NODES.forEach(function(n){
+    var col = NODE_COL[n.c] || 0x42d6c4;
+    var mat = new THREE.MeshStandardMaterial({
+      color:0x0c1b23, emissive:col, emissiveIntensity:.09,
+      metalness:.35, roughness:.55, transparent:true, opacity:.94
+    });
+    var box = new THREE.Mesh(new THREE.BoxGeometry(n.w, n.h, n.d), mat);
+    box.position.set(n.pos[0], n.pos[1], n.pos[2]);
+    box.userData.node = n.id;
+    g.add(box);
+
+    var edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(box.geometry),
+      new THREE.LineBasicMaterial({ color:col, transparent:true, opacity:.75 })
+    );
+    edges.position.copy(box.position);
+    g.add(edges);
+
+    /* 节点底座光环 */
+    var ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.28, 32),
+      new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.35, side:THREE.DoubleSide,
+        depthWrite:false, blending:THREE.AdditiveBlending })
+    );
+    ring.rotation.x = -Math.PI/2;
+    ring.position.set(n.pos[0], .06, n.pos[2]);
+    g.add(ring);
+
+    GL.label('<i>'+esc(n.id.toUpperCase())+'</i>'+esc(n.short || n.label),
+      new THREE.Vector3(n.pos[0], n.pos[1] + n.h/2 + .55, n.pos[2]), "node",
+      function(){ return GL.sceneKey==="link"; });
+  });
+
+  /* 16 路相机（面板上的小方块，一眼能数） */
+  var camGroup = new THREE.Group();
+  for (var i=0;i<16;i++){
+    var col = i < 5 ? 0xe8ac4c : 0x42d6c4;
+    var cub = new THREE.Mesh(
+      new THREE.BoxGeometry(.26,.26,.26),
+      new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.9 })
+    );
+    cub.position.set(-19.2 + (i%8)*.42, 1.62 + Math.floor(i/8)*.6, 1.54);
+    camGroup.add(cub);
+  }
+  g.add(camGroup);
+
+  /* 边界墙：原始画面不出院 */
+  var wallGeo = new THREE.BoxGeometry(23, 4.4, 7);
+  var wall = new THREE.Mesh(wallGeo, new THREE.MeshBasicMaterial({
+    color:0xe56a5b, transparent:true, opacity:.028, side:THREE.DoubleSide, depthWrite:false
+  }));
+  wall.position.set(-8.5, 2.2, 0);
+  g.add(wall);
+  var wEdges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(wallGeo),
+    new THREE.LineBasicMaterial({ color:0xe56a5b, transparent:true, opacity:.5 })
+  );
+  wEdges.position.copy(wall.position);
+  g.add(wEdges);
+  GL.label('<i>边界</i>原始画面不出院', new THREE.Vector3(-16, 1.0, 4.2), "zone",
+    function(){ return GL.sceneKey==="link"; });
+
+  /* 流光链路 */
+  var nodes = {};
+  LINK_NODES.forEach(function(n){ nodes[n.id] = n; });
+  var LINKS = [
+    { a:"cams",  b:"nvr",   c:0x42d6c4, n:3, r:.6 },
+    { a:"nvr",   b:"store", c:0x5fbf7e, n:2, r:.7 },
+    { a:"nvr",   b:"edge",  c:0x9a8be6, n:2, r:.5 },
+    { a:"store", b:"civil", c:0xe8ac4c, n:5, r:.9, label:"5 路" },
+    { a:"nvr",   b:"ezviz", c:0x9a8be6, n:2, r:.6 },
+    { a:"ezviz", b:"mini",  c:0x42d6c4, n:2, r:.6 }
+  ];
+  GL.objects.flows = [];
+  LINKS.forEach(function(L){
+    var A = nodes[L.a], B = nodes[L.b];
+    var start = new THREE.Vector3(A.pos[0] + A.w/2 - .1, A.pos[1], A.pos[2]);
+    var end   = new THREE.Vector3(B.pos[0] - B.w/2 + .1, B.pos[1], B.pos[2]);
+    var mid   = start.clone().add(end).multiplyScalar(.5);
+    mid.y += L.r * 2.2;
+    var curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+    var pts = curve.getPoints(40);
+    var geo = new THREE.BufferGeometry().setFromPoints(pts);
+    var line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+      color:L.c, transparent:true, opacity:.5
+    }));
+    g.add(line);
+
+    for (var k=0;k<L.n;k++){
+      var dot = new THREE.Mesh(
+        new THREE.SphereGeometry(.075, 8, 6),
+        new THREE.MeshBasicMaterial({ color:L.c, transparent:true, opacity:.95 })
+      );
+      g.add(dot);
+      GL.objects.flows.push({ mesh:dot, curve:curve, t:k/L.n, sp:.12 + L.r*.06 });
+    }
+
+    if (L.label){
+      GL.label('<span>'+esc(L.label)+'</span>', new THREE.Vector3(mid.x, mid.y+.3, mid.z), "node",
+        function(){ return GL.sceneKey==="link"; });
+    }
+  });
+
+  /* 5 路标注：民政只要求"不少于 5 路"，不是 16 路全推 */
+  GL.label('<i>口径</i>16 路本地 · 5 路上推',
+    new THREE.Vector3(-2, 9.6, -5), "node",
+    function(){ return GL.sceneKey==="link"; });
+}
+
+/* ============================================================
+   5.4 每帧更新
+   ============================================================ */
+function updateScenes(dt, adt, now){
+  var THREE = window.THREE;
+
+  if (GL.objects.groundMat){
+    GL.objects.groundMat.uniforms.uTime.value += dt;
+  }
+
+  /* 拆解动画 */
+  var ex = GL.objects.explode || [];
+  if (GL.explodeNow === undefined) GL.explodeNow = 0;
+  GL.explodeNow += (S.explode - GL.explodeNow) * Math.min(1, dt*4);
+  ex.forEach(function(o){
+    o.obj.position.y = (o.baseY === undefined ? (o.baseY = o.obj.position.y) : o.baseY) + o.dy * GL.explodeNow;
+  });
+
+  /* 点位呼吸 + 告警脉冲 */
+  var t = now/1000;
+  for (var id in GL.beacons){
+    var b = GL.beacons[id];
+    if (!b) continue;
+    var ring = b.userData.ring, pillar = b.userData.pillar;
+    var since = (now - (b.userData.pulse || b.userData.t0)) / 1000;
+    var k = since < 2.4 ? (1 - since/2.4) : 0;
+    var breathe = 0.5 + 0.5*Math.sin(t*2 + (+id.slice(-1)||0));
+    ring.scale.setScalar(1 + k*3.2 + breathe*0.06);
+    ring.material.opacity = 0.22 + k*0.7;
+    pillar.material.opacity = 0.12 + k*0.32 + breathe*0.04;
+    b.position.y = ALERT_POS[id][1] + .55 + Math.sin(t*1.6 + 1)*0.04;
+  }
+
+  /* 告警设备环：待处置脉冲；已处置与减少动效时静态 */
+  if (GL.alarmRings){
+    GL.alarmRings.forEach(function(r){
+      if (S.calm || !r.pending){
+        r.mesh.scale.setScalar(r.pending ? 1.25 : 1.1);
+        r.mesh.material.opacity = r.pending ? .42 : .34;
+        return;
+      }
+      var k = (now/2000 + r.phase) % 1;
+      r.mesh.scale.setScalar(1 + k*1.6);
+      r.mesh.material.opacity = .7 * (1-k);
+    });
+  }
+
+  /* 楼层里的人 */
+  if (GL.sceneKey === "floor" && GL.objects.people){
+    GL.objects.people.forEach(function(p){
+      if (adt > 0){
+        p.t += adt * p.sp * 0.06;
+        if (p.t > 1) p.t -= 1;
+      }
+      var seg = p.t * (p.pts.length-1);
+      var i = Math.min(p.pts.length-2, Math.floor(seg));
+      var f = seg - i;
+      var x0 = p.pts[i][0], z0 = p.pts[i][1];
+      var x1 = p.pts[i+1][0], z1 = p.pts[i+1][1];
+      var x = x0 + (x1-x0)*f, z = z0 + (z1-z0)*f;
+      p.body.position.set(x, p.Y + .3, z);
+      p.halo.position.set(x, p.Y + .02, z);
+    });
+  }
+
+  /* 链路流光 */
+  if (GL.sceneKey === "link" && GL.objects.flows){
+    GL.objects.flows.forEach(function(f){
+      if (adt > 0) f.t = (f.t + adt * f.sp) % 1;
+      var v = f.curve.getPoint(f.t);
+      f.mesh.position.copy(v);
+    });
+  }
+
+  /* 选中点位标签的可见性由 label.show 处理 */
+}
+
+/* ============================================================
+   6. 平面降级（无 WebGL2）
+   ------------------------------------------------------------
+   不做"假 3D"：直接给俯视平面 + 同样的点位/告警/链路数据，
+   交互也保留（点标记 = 选中）。这样微信老内核或关掉 GPU 的机器
+   也不会白屏，讲的内容不变。
+   ============================================================ */
+var FALLBACK = {
+  on:false, cv:null, ctx:null, W:0, H:0,
+
+  init:function(){
+    FALLBACK.on = true;
+    $("fallback").classList.add("on");
+    FALLBACK.cv = $("fb2d");
+    FALLBACK.ctx = FALLBACK.cv.getContext("2d");
+    FALLBACK.resize();
+    window.addEventListener("resize", FALLBACK.resize);
+    FALLBACK.cv.addEventListener("click", FALLBACK.click);
+    FALLBACK.draw();
+  },
+
+  resize:function(){
+    if (!FALLBACK.on) return;
+    var r = $("stage").getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio||1, 2);
+    FALLBACK.W = r.width; FALLBACK.H = r.height;
+    FALLBACK.cv.width = Math.round(r.width*dpr);
+    FALLBACK.cv.height = Math.round(r.height*dpr);
+    FALLBACK.ctx.setTransform(dpr,0,0,dpr,0,0);
+    FALLBACK.draw();
+  },
+
+  project:function(x,z,box){
+    /* box = [x0, x1, z0, z1]，单位米 */
+    var pad = 46;
+    var w = FALLBACK.W - pad*2, h = FALLBACK.H - pad*2;
+    var sx = w/(box[1]-box[0]), sz = h/(box[3]-box[2]);
+    var s = Math.min(sx, sz);
+    var cx = (box[0]+box[1])/2, cz = (box[2]+box[3])/2;
+    return {
+      x: FALLBACK.W/2 + (x-cx)*s,
+      y: FALLBACK.H/2 + (z-cz)*s,
+      s: s
+    };
+  },
+
+  draw:function(){
+    if (!FALLBACK.on) return;
+    var c = FALLBACK.ctx, W = FALLBACK.W, H = FALLBACK.H;
+    if (!W || !H) return;
+    c.clearRect(0,0,W,H);
+
+    /* 背景网格 */
+    c.strokeStyle = "rgba(66,214,196,.07)";
+    c.lineWidth = 1;
+    for (var gx=0; gx<W; gx+=40){ c.beginPath(); c.moveTo(gx,0); c.lineTo(gx,H); c.stroke(); }
+    for (var gy=0; gy<H; gy+=40){ c.beginPath(); c.moveTo(0,gy); c.lineTo(W,gy); c.stroke(); }
+
+    if (S.scene === "link") FALLBACK.drawLink();
+    else FALLBACK.drawPlan();
+  },
+
+  drawPlan:function(){
+    var c = FALLBACK.ctx;
+    var floor = S.scene === "floor";
+    var box = floor ? [-25,13,-7.5,7.5] : [-27,26,-12,17];
+    var pj = function(x,z){ return FALLBACK.project(x,z,box); };
+
+    /* 建筑轮廓 */
+    var rects = floor
+      ? [[-12,12,-6,6],[-23,-13,-5,5]]
+      : [[-12,12,-6,6],[-23,-13,-5,5],[13,19,1,7],[13,19,-9,0]];
+    rects.forEach(function(r,i){
+      var a = pj(r[0], r[2]), b = pj(r[1], r[3]);
+      c.fillStyle = i===3 ? "rgba(18,52,56,.25)" : "rgba(14,38,44,.42)";
+      c.strokeStyle = "rgba(66,214,196,.42)";
+      c.lineWidth = 1;
+      c.beginPath(); c.rect(a.x, a.y, b.x-a.x, b.y-a.y); c.fill(); c.stroke();
+    });
+
+    /* 2F 内部：走廊 + 房间隔断 */
+    if (floor){
+      var c0 = pj(-12, -1), c1 = pj(8, 1);
+      c.fillStyle = "rgba(66,214,196,.1)";
+      c.fillRect(c0.x, c0.y, c1.x-c0.x, c1.y-c0.y);
+      c.font = "10px monospace";
+      for (var i2=0;i2<5;i2++){
+        var x = -12 + i2*4;
+        var t0 = pj(x, -6), t1 = pj(x, 6);
+        c.strokeStyle = "rgba(120,200,200,.16)";
+        c.beginPath(); c.moveTo(t0.x, t0.y); c.lineTo(t1.x, t1.y); c.stroke();
+      }
+      var lab = pj(-2, -1.1);
+      c.fillStyle = "rgba(233,238,247,.5)"; c.font = "11px sans-serif";
+      c.fillText("208 门口", lab.x-24, lab.y-6);
+    }
+
+    /* 点位 */
+    CAMS.forEach(function(cam){
+      if (floor && cam.floor !== "2F") return;
+      if (!floor && cam.floor === "2F" && false) return;
+      var p = pj(cam.pos[0], cam.pos[2]);
+      var on = S.sel && S.sel.kind==="cam" && S.sel.id===cam.id;
+      var off = isOffline(cam), al = camAlarm(cam);
+      var col = off ? "#66707D"
+              : (al ? "#E56A5B"
+              : (cam.civil ? "#E8AC4C" : (cam.st==="spare" ? "#9A8BE6" : "#42D6C4")));
+
+      /* 告警设备：红色外圈（待处置加粗） */
+      if (al){
+        c.beginPath(); c.arc(p.x, p.y, al.state==="pending" ? 12 : 10, 0, Math.PI*2);
+        c.strokeStyle = al.state==="pending" ? "rgba(229,106,91,.95)" : "rgba(229,106,91,.5)";
+        c.lineWidth = al.state==="pending" ? 2 : 1.2; c.stroke();
+      }
+
+      c.beginPath();
+      c.arc(p.x, p.y, on ? 7 : 4.2, 0, Math.PI*2);
+      c.fillStyle = col; c.globalAlpha = on ? 1 : (off ? .6 : .85);
+      c.fill(); c.globalAlpha = 1;
+      if (on){
+        c.strokeStyle = "rgba(66,214,196,.9)"; c.lineWidth = 1.5;
+        c.beginPath(); c.arc(p.x, p.y, 15, 0, Math.PI*2); c.stroke();
+      }
+
+      if (off){
+        /* 离线：画 ×，不画覆盖 */
+        c.strokeStyle = "rgba(200,208,218,.8)"; c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(p.x-5, p.y-5); c.lineTo(p.x+5, p.y+5);
+        c.moveTo(p.x+5, p.y-5); c.lineTo(p.x-5, p.y+5);
+        c.stroke();
+        c.fillStyle = "rgba(160,172,189,.85)"; c.font = "9px monospace";
+        c.fillText("离线", p.x+8, p.y+4);
+      }else{
+        /* 覆盖方向扇形 */
+        var dir = camDir(cam);
+        var len = Math.min(46, 6*Math.abs(pj(1,1).x - pj(0,0).x));
+        var ang = Math.atan2(dir.z, dir.x);
+        var half = cam.fov * Math.PI/360;
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.arc(p.x, p.y, len, ang-half, ang+half);
+        c.closePath();
+        c.fillStyle = cam.civil ? "rgba(232,172,76,.07)" : "rgba(66,214,196,.07)";
+        c.fill();
+      }
+      c.fillStyle = "rgba(160,172,189,.75)";
+      c.font = "9px monospace";
+      c.fillText(cam.code.replace("CAM-",""), p.x+7, p.y-6);
+    });
+
+    /* 告警标记 */
+    ALERTS.forEach(function(a){
+      if (floor && camById(a.cam) && camById(a.cam).floor !== "2F") return;
+      var p = pj(ALERT_POS[a.id][0], ALERT_POS[a.id][2]);
+      var col = a.cls === "rose" ? "#E56A5B" : (a.cls==="amber" ? "#E8AC4C" : "#9A8BE6");
+      c.beginPath(); c.arc(p.x, p.y, 10, 0, Math.PI*2);
+      c.strokeStyle = col; c.lineWidth = 1.5; c.stroke();
+      c.beginPath(); c.arc(p.x, p.y, 3, 0, Math.PI*2); c.fillStyle = col; c.fill();
+      c.fillStyle = col; c.font = "10px monospace";
+      c.fillText(a.hhmm + " " + a.name, p.x+13, p.y+3);
+    });
+
+    /* 比例尺 */
+    c.fillStyle = "rgba(160,172,189,.5)"; c.font = "10px monospace";
+    c.fillText("平面示意 · 无 WebGL2 · 数据一致", 14, FALLBACK.H-14);
+  },
+
+  drawLink:function(){
+    var c = FALLBACK.ctx;
+    var box = [-24,18,-9,10];
+    var pj = function(x,z){ return FALLBACK.project(x,z,box); };
+    var pos = {};
+    LINK_NODES.forEach(function(n){
+      var p = pj(n.pos[0], n.pos[2]);
+      pos[n.id] = p;
+      var w = 74, h = 34;
+      c.fillStyle = "rgba(12,27,35,.9)";
+      c.strokeStyle = n.c==="amber" ? "rgba(232,172,76,.7)" : (n.c==="violet" ? "rgba(154,139,230,.7)" : "rgba(66,214,196,.7)");
+      c.lineWidth = 1;
+      c.beginPath(); c.rect(p.x-w/2, p.y-h/2, w, h); c.fill(); c.stroke();
+      c.fillStyle = "rgba(233,238,247,.85)";
+      c.font = "11px sans-serif"; c.textAlign = "center";
+      c.fillText(n.label.slice(0,12), p.x, p.y+4);
+      c.textAlign = "left";
+    });
+    var pairs = [["cams","nvr"],["nvr","store"],["nvr","edge"],["store","civil"],["nvr","ezviz"],["ezviz","mini"]];
+    pairs.forEach(function(pr){
+      var a = pos[pr[0]], b = pos[pr[1]];
+      if (!a || !b) return;
+      c.strokeStyle = pr[0]==="store" ? "rgba(232,172,76,.6)" : "rgba(66,214,196,.35)";
+      c.lineWidth = pr[0]==="store" ? 2 : 1;
+      c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+    });
+    /* 边界 */
+    c.strokeStyle = "rgba(229,106,91,.5)";
+    c.setLineDash([6,4]);
+    var p0 = pj(-22,-4), p1 = pj(3,4);
+    c.strokeRect(p0.x, p0.y, p1.x-p0.x, p1.y-p0.y);
+    c.setLineDash([]);
+    c.fillStyle = "rgba(229,106,91,.75)"; c.font = "10px monospace";
+    c.fillText("原始画面不出院", p0.x+6, p0.y-6);
+    c.fillStyle = "rgba(160,172,189,.5)"; c.font = "10px monospace";
+    c.fillText("链路示意 · 5 路上推 · 参数待验证", 14, FALLBACK.H-14);
+  },
+
+  click:function(e){
+    var r = FALLBACK.cv.getBoundingClientRect();
+    var x = e.clientX - r.left, y = e.clientY - r.top;
+    var floor = S.scene === "floor";
+    var box = floor ? [-25,13,-7.5,7.5] : [-27,26,-12,17];
+    if (S.scene === "link"){
+      var bx = [-24,18,-9,10];
+      var best = null, bd = 60;
+      LINK_NODES.forEach(function(n){
+        var p = FALLBACK.project(n.pos[0], n.pos[2], bx);
+        var d = Math.hypot(p.x-x, p.y-y);
+        if (d < bd){ bd = d; best = n.id; }
+      });
+      if (best) { select("node", best); toast("已选中链路节点"); }
+      return;
+    }
+    var best2 = null, bd2 = 20;
+    CAMS.forEach(function(cam){
+      if (floor && cam.floor !== "2F") return;
+      var p = FALLBACK.project(cam.pos[0], cam.pos[2], box);
+      var d = Math.hypot(p.x-x, p.y-y);
+      if (d < bd2){ bd2 = d; best2 = cam.id; }
+    });
+    if (best2) focusCam(best2);
+  }
+};
+
+/* ============================================================
+   7. 选择与交互
+   ============================================================ */
+function select(kind, id, opts){
+  opts = opts || {};
+  S.sel = kind ? { kind:kind, id:id } : null;
+
+  /* 直播画面：选点位看该点位，选告警看告警点位 */
+  if (kind === "cam"){
+    LIVE.show(camById(id));
+  }else if (kind === "alert"){
+    var la = alertById(id);
+    LIVE.show(la ? camById(la.cam) : null, la ? (la.id + " · " + la.name) : null);
+  }else{
+    LIVE.close();
+  }
+
+  renderCams();
+  renderRight();
+  renderFsm();
+  if (S.ready && GL.select){
+    GL.select(S.sel);
+    if (opts.fly !== false) GL.flyToSel(S.sel);
+  }
+  if (FALLBACK.on) FALLBACK.draw();
+}
+
+function focusAlert(id){
+  var a = alertById(id); if (!a) return;
+  select("alert", id);
+  if (S.ready && GL.focusAlert) GL.focusAlert(a);
+  toast("已定位 "+a.hhmm+" · "+a.name);
+}
+
+function focusCam(id){
+  var c = camById(id); if (!c) return;
+  /* 点列表只高亮 + 出参数，不飞镜头：镜头一动，客户就丢失"这是哪"的空间感 */
+  select("cam", id, { fly:false });
+  toast(c.name+" · 已选中");
+}
+
+function setScene(name){
+  if (S.scene===name) return;
+  S.scene = name;
+  var btns = document.querySelectorAll(".scenes button");
+  for (var i=0;i<btns.length;i++){
+    btns[i].setAttribute("aria-selected", btns[i].getAttribute("data-scene")===name ? "true":"false");
+  }
+  var meta = {
+    campus:{ t:"园区态势", e:"CAMPUS / 01" },
+    floor:{ t:"楼层剖层 · 2F", e:"FLOOR / 02" },
+    link:{ t:"数据链路与边界", e:"LINK / 03" }
+  }[name] || {t:"",e:""};
+  $("sceneTitle").innerHTML = '<b>'+esc(meta.t)+'</b> '+esc(meta.e);
+  S.sel = null;
+  LIVE.close();
+  renderRight(); renderCams(); renderFsm();
+  if (S.ready && GL.showScene) GL.showScene(name);
+  if (FALLBACK.on) FALLBACK.draw();
+  if (history.replaceState){
+    try{ history.replaceState(null,"","?scene="+name+(S.kiosk?"&kiosk=1":"")); }catch(e){}
+  }
+}
+
+function setSim(min){
+  S.simMin = ((min%LOOP_MIN)+LOOP_MIN)%LOOP_MIN;
+  renderTime();
+  if (S.ready && GL.onSimTime) GL.onSimTime(S.simMin);
+}
+
+function togglePlay(force){
+  S.playing = (typeof force==="boolean") ? force : !S.playing;
+  $("btnPlay").textContent = S.playing ? "⏸ 暂停" : "▶ 播放";
+  $("btnPlay").setAttribute("aria-pressed", S.playing ? "true":"false");
+}
+
+function setSpeed(v){
+  S.speed = v;
+  var bs = document.querySelectorAll("#speeds button");
+  for (var i=0;i<bs.length;i++){
+    bs[i].setAttribute("aria-selected", (+bs[i].getAttribute("data-speed")===v) ? "true":"false");
+  }
+}
+
+/* 事件绑定 */
+document.querySelector(".scenes").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-scene]");
+  if (b) setScene(b.getAttribute("data-scene"));
+});
+
+$("chips").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-filter]");
+  if (!b) return;
+  S.filter = b.getAttribute("data-filter");
+  renderChips(); renderCams();
+});
+
+$("camList").addEventListener("click", function(e){
+  var b = e.target.closest("[data-cam]");
+  if (b) focusCam(+b.getAttribute("data-cam"));
+});
+
+$("camList").addEventListener("keydown", function(e){
+  if (e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
+  var items = Array.prototype.slice.call($("camList").querySelectorAll("[data-cam]"));
+  var i = items.indexOf(document.activeElement);
+  if (i<0) return;
+  e.preventDefault();
+  var n = items[i + (e.key==="ArrowDown"?1:-1)];
+  if (n) n.focus();
+});
+
+$("rightPanel").addEventListener("click", function(e){
+  var b = e.target.closest("button");
+  if (!b) return;
+  if (b.hasAttribute("data-clear")) { select(null); return; }
+  if (b.hasAttribute("data-jump-alert")) { focusAlert(b.getAttribute("data-jump-alert")); return; }
+  if (b.hasAttribute("data-focus-cam")) {
+    var fc = camById(+b.getAttribute("data-focus-cam"));
+    if (fc){ select("cam", fc.id, { fly:false }); if (S.ready && GL.focusCam) GL.focusCam(fc); }
+    return;
+  }
+  if (b.hasAttribute("data-focus-alert")) { focusAlert(b.getAttribute("data-focus-alert")); return; }
+  if (b.hasAttribute("data-explode")) { toggleExplode(); return; }
+  if (b.hasAttribute("data-night")) { toggleNight(); return; }
+});
+
+$("tlPins").addEventListener("click", function(e){
+  var b = e.target.closest("[data-alert]");
+  if (!b) return;
+  var a = alertById(b.getAttribute("data-alert"));
+  S.simMin = a.min; renderTime();
+  focusAlert(a.id);
+});
+
+$("tlRange").addEventListener("input", function(){
+  setSim(+this.value);
+});
+
+$("btnPlay").addEventListener("click", function(){ togglePlay(); });
+
+$("speeds").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-speed]");
+  if (b) setSpeed(+b.getAttribute("data-speed"));
+});
+
+document.addEventListener("keydown", function(e){
+  if (e.target.tagName==="INPUT") return;
+  if (e.key===" " && e.target.closest && e.target.closest("button,a")) return;
+  if (e.key===" "){ e.preventDefault(); togglePlay(); }
+  else if (e.key==="Escape"){ select(null); }
+  else if (e.key==="ArrowLeft" || e.key==="ArrowRight"){
+    var order = ["campus","floor","link"];
+    var i = order.indexOf(S.scene);
+    if (i<0) i=0;
+    i = (i + (e.key==="ArrowRight"?1:3)) % 3;
+    setScene(order[i]);
+  }else if (e.key==="f" || e.key==="F"){
+    $("fps").hidden = !$("fps").hidden;
+  }else if (e.key==="e" || e.key==="E"){
+    toggleExplode();
+  }else if (e.key==="n" || e.key==="N"){
+    toggleNight();
+  }
+});
+
+/* ============================================================
+   8. 启动
+   ============================================================ */
+function bootFallback(){
+  FALLBACK.init();
+}
+
+function boot(){
+  syncApp();
+  renderKpis(); renderChips(); renderCams(); renderRight(); renderFsm();
+  renderLegend(); renderTimeline(); renderTime(); tickClock();
+  setInterval(tickClock, 1000);
+
+  var q = new URLSearchParams(location.search);
+  S.kiosk = q.get("kiosk")==="1";
+  if (S.kiosk){
+    $("backLink").hidden = true;
+    setInterval(function(){
+      var order = ["campus","floor","link"];
+      setScene(order[(order.indexOf(S.scene)+1)%3]);
+    }, 40000);
+  }
+  var sc = q.get("scene");
+  if (sc && ["campus","floor","link"].indexOf(sc)>=0) setScene(sc);
+  else setScene(S.scene);
+
+  S.calm = q.get("calm")==="1" ||
+    (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  /* 仿真从 07:30 起：7:45 的跌倒告警会在开场几秒内出现，讲得顺 */
+  S.simMin = 7*60 + 30;
+  renderTime();
+
+  try{
+    GL.init();
+    S.ready = true;
+    GL.showScene(S.scene);
+  }catch(err){
+    console.warn("3D 初始化失败，进入平面降级：", err);
+    bootFallback();
+  }
+
+  window.addEventListener("storage", onStorage);
+
+  /* 直播画面：关闭 / 放大 / 片段缺失兜底 */
+  $("liveClose").addEventListener("click", function(){ select(null); });
+  $("liveZoom").addEventListener("click", LIVE.zoom);
+  $("liveVid").addEventListener("error", function(){
+    if (this.getAttribute("src")) $("liveCard").classList.add("err");
+  });
+  $("liveVid").addEventListener("playing", function(){
+    $("liveCard").classList.remove("err");
+  });
+  setInterval(LIVE.tick, 1000);
+  document.addEventListener("visibilitychange", function(){
+    var v = $("liveVid"), c = $("liveCard");
+    if (!v || !c || c.hidden) return;
+    if (document.hidden){ v.pause(); }
+    else { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+  });
+
+  setTimeout(function(){ $("hint").classList.add("off"); }, 6000);
+  window.__TWIN = { S:S, GL:GL, FALLBACK:FALLBACK, CAMS:CAMS, ALERTS:ALERTS, LIVE:LIVE };
+}
+
+if (document.readyState === "loading"){
+  document.addEventListener("DOMContentLoaded", boot);
+}else{
+  boot();
+}
+
+})();
+</script>
+</body>
+</html>

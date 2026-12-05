@@ -1,14 +1,20 @@
 /* 养老院视频监控演示平台 · Service Worker
    目标：离线可开 + 秒开。全部资源同源，无第三方依赖。 */
 
-var CACHE = "eldercare-demo-v2";
+var CACHE = "eldercare-demo-v5";
 
-// 预缓存：主页面与图标。index.html 约 1.4 MB（含内嵌视频与条款图），
-// 首次安装即缓存，之后离线直接命中。
+// 预缓存：主页面 + 数字孪生大屏。index.html 约 1.36 MB（含内嵌视频与条款图），
+// twin.html + vendor/three.min.js 约 0.82 MB；media/ 是大屏「直播画面」的演示片段
+// （3 段共约 0.21 MB，不是实时流）。首次安装即缓存，之后离线直接命中。
 var ASSETS = [
   "./",
   "./index.html",
   "./app-demo.html",
+  "./twin.html",
+  "./vendor/three.min.js",
+  "./media/live-v1.mp4",
+  "./media/live-v3.mp4",
+  "./media/live-v4.mp4",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
@@ -56,7 +62,8 @@ self.addEventListener("fetch", function (e) {
         caches.open(CACHE).then(function (c) { c.put(req, copy); });
         return res;
       }).catch(function () {
-        return caches.match(req).then(function (hit) {
+        // ignoreSearch：大屏页常带 ?scene= / ?kiosk=1，按完整 URL 匹配会打不中预缓存
+        return caches.match(req, { ignoreSearch: true }).then(function (hit) {
           return hit || caches.match("./index.html") || caches.match("./");
         });
       })
