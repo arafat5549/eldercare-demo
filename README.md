@@ -43,7 +43,7 @@
 
 - `index.html` / `app-demo.html` 只含代码与样式（约 **120 KB**），由 `tools/build_web_app.py` 从单文件源生成
 - 7 段视频、国标截图、姿态数据放在 `app-assets/`：进「视频」页才拉 3 段机位片段，点「开启检测」才拉 `pose-data.json` + 骨架片段
-- 启动时**不再自动播放任何视频**，引导层不卡；视频按需下载时显示**缓冲转圈 + 百分比**（播完后底部细条走完再消失）
+- 启动时**不再自动播放任何视频**，引导层不卡；视频按需下载时显示**缓冲转圈 + 百分比**（播完后底部细条走完再消失）；检测弹层、告警现场视频、技术亮点视频同样有
 - 本地 1.6 Mbps + CPU 4× 限速实测首次加载从 7.3 s 降到约 1 s
 - 机位画面在生成阶段统一裁成 **4:3 / 400×300**，人物居中（v1 受源画面限制靠左）
 - v2 检测录屏保持 880×382，用 4:3 容器 `contain` 显示
@@ -67,7 +67,7 @@
 **PWA**
 
 - `manifest.webmanifest`：standalone 显示、竖屏锁定、3 档图标（含 maskable）
-- `sw.js` v8：导航**缓存优先 + 后台更新**（二次打开秒开），`app-assets/` 运行时缓存
+- `sw.js` v9：导航**缓存优先 + 后台更新**（二次打开秒开），`app-assets/` 运行时缓存
 - 安装时预缓存页面壳（13 项：两套 HTML、图标、大屏与 twin 片段）；首屏稳定 20 秒后（或切后台）由页面触发预热视频页/告警详情 4 段片段（约 337 KB），避免弱网下和视频页抢带宽
 - 已验证：SW `activated`、页面壳 13 项入缓存、22 秒后补到 17 项、断网重开可进视频页；检测页首次在线打开一次后离线可用
 
@@ -131,7 +131,7 @@ python -m http.server 8000
 ├── media/live-v4.mp4        大屏直播画面 · 逆光出入口
 ├── media/README.md          片段来源与用途
 ├── manifest.webmanifest     PWA 清单
-├── sw.js                    Service Worker v8（SWR 导航 + app-assets 按需缓存 + 预热）
+├── sw.js                    Service Worker v9（SWR 导航 + app-assets 按需缓存 + 预热）
 ├── icon-192.png             图标
 ├── icon-512.png
 ├── icon-maskable-512.png    Android 自适应图标

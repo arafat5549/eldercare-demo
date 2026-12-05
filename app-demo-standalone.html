@@ -167,26 +167,29 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
    页面不再按素材方向切画幅、也不再靠 object-position 补偿取景。 */
 .cam:active{border-color:rgba(66,214,196,.5)}
 .cam .scene{position:absolute;inset:0;width:100%;height:100%}
-/* 视频加载缓冲：转圈 + 下载百分比（线上拆分版按需下载时才有感） */
-.cam .vbuf{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;
+/* 视频加载缓冲：转圈 + 下载百分比（线上拆分版按需下载时才有感）
+   机位卡 / 检测弹层 / 告警现场视频 / 技术亮点视频共用 */
+.vbuf{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;
   align-items:center;justify-content:center;gap:6px;background:rgba(4,9,13,.55);
   pointer-events:none;backdrop-filter:blur(2px)}
-.cam.buffering .vbuf{display:flex}
-.cam .vbuf i{width:24px;height:24px;border-radius:50%;
+.buffering .vbuf{display:flex}
+.vbuf i{width:24px;height:24px;border-radius:50%;
   border:2px solid rgba(255,255,255,.16);border-top-color:var(--cyan);
   animation:vbufSpin .8s linear infinite}
-.cam .vbuf b{font-family:var(--m);font-size:.62rem;color:#fff;
+.vbuf b{font-family:var(--m);font-size:.62rem;color:#fff;
   font-variant-numeric:tabular-nums;letter-spacing:.02em}
 @keyframes vbufSpin{to{transform:rotate(360deg)}}
 /* 播放开始后仍在下载：底部细进度条 + 小百分比，不挡画面 */
-.cam .vbar{position:absolute;left:0;right:0;bottom:0;height:2px;z-index:3;
+.vbar{position:absolute;left:0;right:0;bottom:0;height:2px;z-index:3;
   background:rgba(255,255,255,.1);opacity:0;transition:opacity .25s;pointer-events:none}
-.cam.dling .vbar{opacity:1}
-.cam.buffering .vbar{opacity:0}   /* 转圈层已显示百分比时，底部条先让位 */
-.cam .vbar i{display:block;height:100%;width:0;background:var(--cyan);transition:width .2s linear}
-.cam .vbar b{position:absolute;left:5px;bottom:4px;font-family:var(--m);font-size:.5rem;
+.dling .vbar{opacity:1}
+.buffering .vbar{opacity:0}   /* 转圈层已显示百分比时，底部条先让位 */
+.vbar i{display:block;height:100%;width:0;background:var(--cyan);transition:width .2s linear}
+.vbar b{position:absolute;left:5px;bottom:4px;font-family:var(--m);font-size:.5rem;
   color:rgba(255,255,255,.88);text-shadow:0 1px 2px rgba(0,0,0,.9)}
-@media (prefers-reduced-motion: reduce){ .cam .vbuf i{animation:none} }
+@media (prefers-reduced-motion: reduce){ .vbuf i{animation:none} }
+.det-frame,.evi-slot,.hlv-slot{position:relative}
+.dwrap{position:relative;width:100%;height:100%}
 .cam .osd{display:none}
 .cam .flr{position:absolute;right:7px;bottom:6px;z-index:3;
   font-family:var(--m);font-size:.6rem;color:rgba(255,255,255,.9);
@@ -1615,12 +1618,19 @@ function mountCamVideos(){
    只在真正等数据时出现（延迟 300ms，避免秒开时闪一下）；
    readyState >= 3 或 loadedmetadata/canplay 后撤掉。 */
 function attachCamBuf(v){
-  if (v.__buf) return;
+  bindVideoBuffer(v, v.closest ? v.closest(".cam") : null);
+}
+
+/* 通用视频缓冲绑定：box 里需有 .vbuf（转圈+%）和 .vbar（细进度条+%）。
+   box 可以是 .cam / .dwrap（检测）/ .evi-slot（告警）/ .hlv-slot（亮点）。
+   manual=true 用于 innerHTML 里已经写好 src 的视频（loadstart 可能已错过）。 */
+function bindVideoBuffer(v, box, manual){
+  if (!v || !box || v.__buf) return;
   v.__buf = true;
-  var card = v.closest ? v.closest(".cam") : null;
-  var pctEl = card ? card.querySelector(".vbuf b") : null;
-  var barFill = card ? card.querySelector(".vbar i") : null;
-  var barPct = card ? card.querySelector(".vbar b") : null;
+  var card = box;
+  var pctEl = card.querySelector(".vbuf b");
+  var barFill = card.querySelector(".vbar i");
+  var barPct = card.querySelector(".vbar b");
   var timer = null, barTimer = null;
 
   function pct(){
@@ -1673,6 +1683,9 @@ function attachCamBuf(v){
     if (card) card.classList.remove("dling");
   }
 
+  v.__bufStart = start;
+  v.__bufTick = tick;
+
   v.addEventListener("loadstart", start);
   v.addEventListener("loadedmetadata", tick);
   v.addEventListener("progress", tick);
@@ -1683,6 +1696,8 @@ function attachCamBuf(v){
   v.addEventListener("stalled", show);
   v.addEventListener("emptied", stop);
   v.addEventListener("error", stop);
+
+  if (manual){ start(); tick(); }
 }
 
 function pauseCamVideos(){
@@ -1965,15 +1980,21 @@ function detStart(camIdx){
   // 这样右栏 canvas 的裁切映射与视频像素严格一一对应（cover 会再居中裁 1–2px）。
   // 不加 loop：与右栏同时结束，播完后由 detFinish() 统一停在最后一帧。
   $("frameBefore").innerHTML =
+    '<div class="dwrap">'+
     '<video muted playsinline style="width:100%;height:100%;object-fit:fill;background:#080C12" '+
-    'src="'+DET.vurl[DET.src]+'"></video>';
+    'src="'+DET.vurl[DET.src]+'"></video>'+
+    '<div class="vbuf" aria-hidden="true"><i></i><b>0%</b></div>'+
+    '<div class="vbar" aria-hidden="true"><i></i><b>0%</b></div>'+
+    '</div>';
 
   // 右栏：骨架叠加视频（骨架已烤进画面）+ canvas 只画跌倒红框与角标
   $("frameAfter").innerHTML =
-    '<div style="position:relative;width:100%;height:100%">'+
+    '<div class="dwrap">'+
     '<video id="detVid" muted playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill" '+
     'src="'+DET.purl[DET.src]+'"></video>'+
     '<canvas id="cDetAfter" style="position:absolute;inset:0;width:100%;height:100%"></canvas>'+
+    '<div class="vbuf" aria-hidden="true"><i></i><b>0%</b></div>'+
+    '<div class="vbar" aria-hidden="true"><i></i><b>0%</b></div>'+
     '</div>';
 
   detSheetOpen(true);
@@ -1981,11 +2002,34 @@ function detStart(camIdx){
 
   detSize();
   var bv = $("frameBefore").querySelector("video");
+  var bw = $("frameBefore").querySelector(".dwrap");
+  if (bv && bw) bindVideoBuffer(bv, bw, true);
   if (bv) { bv.currentTime = 0; bv.play().catch(function(){}); }
   var av = $("detVid");
+  var aw = $("frameAfter").querySelector(".dwrap");
+  if (av && aw) bindVideoBuffer(av, aw, true);
   if (av) { av.currentTime = 0; av.play().catch(function(){}); }
 
-  DET.timer = setInterval(detStep, 1000/fps);
+  /* 两路视频都到 canplay 再开始推进帧号：弱网下避免“数据表跑到视频前面”。
+     8 秒兜底，避免某个视频加载失败时整个检测卡住。 */
+  var ready = 0;
+  function beginDet(){
+    if (!DET.run || DET.cam !== idx || DET.timer) return;
+    DET.timer = setInterval(detStep, 1000/fps);
+  }
+  function oneReady(){
+    if (!DET.run || DET.cam !== idx) return;
+    if (++ready >= 2) beginDet();
+  }
+  [bv, av].forEach(function(v){
+    if (!v) return;
+    if (v.readyState >= 3){ oneReady(); return; }
+    v.addEventListener("canplay", function h(){
+      v.removeEventListener("canplay", h);
+      oneReady();
+    });
+  });
+  setTimeout(beginDet, 8000);
 }
 
 // 机位框的「检测中」高亮与按钮文字
@@ -2243,6 +2287,10 @@ function renderDetail(){
     vid.style.cssText = "object-fit:contain;width:100%;height:100%;background:#080C12;display:block";
     vid.src = ev.src;
     slot.appendChild(vid);
+    slot.insertAdjacentHTML("beforeend",
+      '<div class="vbuf" aria-hidden="true"><i></i><b>0%</b></div>'+
+      '<div class="vbar" aria-hidden="true"><i></i><b>0%</b></div>');
+    bindVideoBuffer(vid, slot, true);
     var pr = vid.play();
     if (pr && pr.catch) pr.catch(function(){ /* 自动播放被拦截时静默 */ });
   }
@@ -2265,6 +2313,10 @@ function mountVidSlots(){
       v.setAttribute("preload","auto");
       v.src = DEMO_VIDEO_V2;
       slot.appendChild(v);
+      slot.insertAdjacentHTML("beforeend",
+        '<div class="vbuf" aria-hidden="true"><i></i><b>0%</b></div>'+
+        '<div class="vbar" aria-hidden="true"><i></i><b>0%</b></div>');
+      bindVideoBuffer(v, slot, true);
       try { v.load(); } catch(e){}
       var p = v.play();
       if (p && p.catch) p.catch(function(){});
