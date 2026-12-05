@@ -1,0 +1,53 @@
+{
+  "source": {
+    "path": "demo/app-demo.html",
+    "sha256": "dd19b471befe9881a16d8b50bbb1a9658ead50bbece06f26b3406d3fceb83901",
+    "bytes": 1423219
+  },
+  "html": {
+    "sha256": "db644816428f55f5ffce20425385c0285be9619a1405894f44962a8833d06944",
+    "bytes": 121590
+  },
+  "assets": {
+    "gb514.png": {
+      "sha256": "35f2bded6b823a63a047a41d4402e94eff074360060c2a5521f033a6b7ffd1e8",
+      "bytes": 21722
+    },
+    "gb51sect.png": {
+      "sha256": "70b3d437f7bf77378d759e54433bfd964f6948af5acd65aa77a2d9047819a295",
+      "bytes": 77715
+    },
+    "pose-data.json": {
+      "sha256": "f3eabef98d0973b3d5e9b2bb75aa5e34e99448c18e6051f229b2270f60dead44",
+      "bytes": 263504
+    },
+    "pose-v1.mp4": {
+      "sha256": "d11e2bab84777d18b0c21a247df0bb4db6e300ece7aeb1c59acab8e28231e4e1",
+      "bytes": 159938
+    },
+    "pose-v3.mp4": {
+      "sha256": "d244449904dfd0a5ee76cb058ba179e2f171c158138b78666f8c98f27cfc6eb1",
+      "bytes": 126856
+    },
+    "pose-v4.mp4": {
+      "sha256": "ed3af8fd6dd93883e0d5a9f48bf7a9d21ebe5dd3cf996eb45dcd49e97a29864e",
+      "bytes": 46923
+    },
+    "raw-v1.mp4": {
+      "sha256": "ed12a78e95bc226646d98318df5708920df8d29617956059a24bd47396f0e2ab",
+      "bytes": 110283
+    },
+    "raw-v3.mp4": {
+      "sha256": "7e6c63d09a6a09ffc1c35591d83bf5fff2a5ad6ff6ebdde66114cd4a1b31cc7f",
+      "bytes": 64611
+    },
+    "raw-v4.mp4": {
+      "sha256": "e93a3f775dbfadf11416a97ec13103352df3db630e1a532419e32f327da26ca5",
+      "bytes": 38534
+    },
+    "v2-demo.mp4": {
+      "sha256": "859c10b33354f1e8a13c6ee21b119fe9b0870f7aaf006481dfe33b1cacc562d7",
+      "bytes": 132049
+    }
+  }
+}

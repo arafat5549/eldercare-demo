@@ -1,7 +1,7 @@
 # 养老院视频监控演示平台
 
 > 面向小型养老院的视频监控 + 护工工作台，**手机端功能演示**。
-> 纯静态单页，可安装到手机主屏当 App 用（PWA），**断网也能打开**。
+> 线上页按需加载（首屏 HTML 约 120 KB，视频/姿态数据进入对应页面才拉）；另提供**单文件版**供微信转发。PWA 断网可用。
 
 ---
 
@@ -9,9 +9,10 @@
 
 **https://arafat5549.github.io/eldercare-demo/**
 
-直达文件（内容相同）：
+直达文件：
 
-- `https://arafat5549.github.io/eldercare-demo/app-demo.html`
+- `app-demo.html` — 线上拆分版（首屏快，视频按需）
+- `app-demo-standalone.html` — **单文件版**（约 1.4 MB，含全部媒体，适合下载/微信转发）
 
 手机浏览器打开 → 「添加到主屏幕」→ 像 App 一样使用。
 
@@ -38,14 +39,20 @@
 
 ## 技术要点
 
-**单文件 + 零依赖**
+**线上页：拆分加载**
 
-- 主页面 `index.html` 一个文件承载全部逻辑（约 1.36 MB）
-- 3 段机位视频 + 7 段骨架/检测录屏以 base64 内嵌，无外链
+- `index.html` / `app-demo.html` 只含代码与样式（约 **120 KB**），由 `tools/build_web_app.py` 从单文件源生成
+- 7 段视频、国标截图、姿态数据放在 `app-assets/`：进「视频」页才拉 3 段机位片段，点「开启检测」才拉 `pose-data.json` + 骨架片段
+- 启动时**不再自动播放任何视频**，引导层不卡；本地 1.6 Mbps + CPU 4× 限速实测首次加载从 7.3 s 降到约 1 s
 - 机位画面在生成阶段统一裁成 **4:3 / 400×300**，人物居中（v1 受源画面限制靠左）
-- v2 检测录屏保持 880×382，用 4:3 容器 `contain` 显示（上下留黑边，内容不裁）
-- 国标条款以 PNG 内嵌（自民政部 PDF 原件第 8 页渲染）
-- **无 CDN、无框架、无网络请求**
+- v2 检测录屏保持 880×382，用 4:3 容器 `contain` 显示
+- **无 CDN、无框架、无第三方请求**
+
+**单文件转发件**
+
+- `app-demo-standalone.html` 是 `demo/app-demo.html` 的副本（约 1.39 MB，媒体 base64 内嵌）
+- 双击 `file://` 可开；发到微信/文件传输助手后，用手机浏览器打开即可，**不依赖任何外部文件**
+- 单文件版同样做了延迟加载：引导层期间不启动视频，进视频页才挂 `src`
 
 **数字孪生大屏（`twin.html`）**
 
@@ -59,8 +66,9 @@
 **PWA**
 
 - `manifest.webmanifest`：standalone 显示、竖屏锁定、3 档图标（含 maskable）
-- `sw.js`：导航请求网络优先、静态资源缓存优先，断网回落缓存
-- 已验证：SW `activated`、13 个资源入缓存（含 `twin.html`、`vendor/three.min.js` 与 `media/` 三个片段）、离线取首页返回 200
+- `sw.js` v6：导航**缓存优先 + 后台更新**（二次打开秒开），`app-assets/` 运行时缓存
+- 安装时预缓存页面壳（13 项：两套 HTML、图标、大屏与 twin 片段），并后台预热视频页/告警详情 4 段片段（约 337 KB）
+- 已验证：SW `activated`、17 项入缓存、断网重开可进视频页；检测页首次在线打开一次后离线可用
 
 **移动优先**
 
@@ -83,7 +91,7 @@ python -m http.server 8000
 
 然后打开 `http://localhost:8000/`。
 
-> 直接双击 `index.html` 也能看，只是没有 PWA 安装与离线缓存。
+> 拆分版 `index.html` 不能单独拷走（要带 `app-assets/`）；需要单文件请用 `app-demo-standalone.html`，双击即可。
 > 大屏 `twin.html` 不需要 HTTP：`vendor/` 用经典脚本引入，双击 `file://` 也能跑 3D。
 
 ---
@@ -104,8 +112,16 @@ python -m http.server 8000
 
 ```
 .
-├── index.html               主页面（内含全部逻辑、视频、条款图）
-├── app-demo.html            主页面副本（直达链接用）
+├── index.html               线上拆分版（代码/样式，约 120 KB）
+├── app-demo.html            同 index.html（直达链接用）
+├── app-demo-standalone.html 单文件版（约 1.4 MB，媒体内嵌，微信转发用）
+├── app-assets/              线上按需资源（构建产物）
+│   ├── raw-v1/v3/v4.mp4     视频页片段
+│   ├── pose-v1/v3/v4.mp4    检测页骨架片段
+│   ├── v2-demo.mp4          告警详情 / 亮点页
+│   ├── gb514.png 等         国标条款截图
+│   ├── pose-data.json       检测页姿态数据
+│   └── manifest.json        源/产物 SHA256，用于过期校验
 ├── twin.html                数字孪生大屏（独立页签）
 ├── vendor/three.min.js      three.js r185.1 本地依赖（约 714 KB，MIT）
 ├── vendor/README.md         版本、SHA256、重建命令
@@ -114,7 +130,7 @@ python -m http.server 8000
 ├── media/live-v4.mp4        大屏直播画面 · 逆光出入口
 ├── media/README.md          片段来源与用途
 ├── manifest.webmanifest     PWA 清单
-├── sw.js                    Service Worker（预缓存主页面 + 大屏 + vendor）
+├── sw.js                    Service Worker v6（SWR 导航 + app-assets 按需缓存 + 预热）
 ├── icon-192.png             图标
 ├── icon-512.png
 ├── icon-maskable-512.png    Android 自适应图标

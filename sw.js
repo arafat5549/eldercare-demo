@@ -1,25 +1,40 @@
 /* 养老院视频监控演示平台 · Service Worker
-   目标：离线可开 + 秒开。全部资源同源，无第三方依赖。 */
+   目标：离线可开 + 秒开 + 大屏可用。全部资源同源，无第三方依赖。
 
-var CACHE = "eldercare-demo-v5";
+   v6 变化
+   ------- 
+   - 线上 app-demo 改为拆分版：HTML 约 120 KB，视频在 app-assets/ 按需加载
+   - 导航请求改为「缓存优先 + 后台更新」，二次打开不再等网络
+   - 安装时只预缓存页面壳；app-assets 的视频/姿态数据按需缓存
+   - 首次安装后台预热视频页与告警详情用到的 4 段片段（约 337 KB），
+     保证断网时视频页仍可演示；姿态数据与国标截图首次使用时再缓存
+*/
 
-// 预缓存：主页面 + 数字孪生大屏。index.html 约 1.36 MB（含内嵌视频与条款图），
-// twin.html + vendor/three.min.js 约 0.82 MB；media/ 是大屏「直播画面」的演示片段
-// （3 段共约 0.21 MB，不是实时流）。首次安装即缓存，之后离线直接命中。
+var CACHE = "eldercare-demo-v6";
+
+// 页面壳：首屏就需要的资源（拆分版 HTML 约 120 KB）
 var ASSETS = [
   "./",
   "./index.html",
   "./app-demo.html",
-  "./twin.html",
-  "./vendor/three.min.js",
-  "./media/live-v1.mp4",
-  "./media/live-v3.mp4",
-  "./media/live-v4.mp4",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
   "./icon-maskable-512.png",
-  "./apple-touch-icon.png"
+  "./apple-touch-icon.png",
+  "./twin.html",
+  "./vendor/three.min.js",
+  "./media/live-v1.mp4",
+  "./media/live-v3.mp4",
+  "./media/live-v4.mp4"
+];
+
+// 后台预热：视频页 3 段 + 告警详情 1 段；姿态片与截图仍按需
+var WARM = [
+  "./app-assets/raw-v1.mp4",
+  "./app-assets/raw-v3.mp4",
+  "./app-assets/raw-v4.mp4",
+  "./app-assets/v2-demo.mp4"
 ];
 
 self.addEventListener("install", function (e) {
@@ -43,6 +58,15 @@ self.addEventListener("activate", function (e) {
           if (k !== CACHE) return caches.delete(k);
         })
       );
+    }).then(function () {
+      // 后台预热：已缓存的不重复下载；失败不影响激活
+      return caches.open(CACHE).then(function (c) {
+        return Promise.all(WARM.map(function (u) {
+          return c.match(u).then(function (hit) {
+            return hit || c.add(u).catch(function () {});
+          });
+        }));
+      });
     }).then(function () { return self.clients.claim(); })
   );
 });
@@ -54,24 +78,45 @@ self.addEventListener("fetch", function (e) {
   var url = new URL(req.url);
   if (url.origin !== location.origin) return; // 不接管跨域
 
-  // 导航请求：网络优先，断网回落缓存
+  // 导航请求：缓存优先 + 后台更新（二次打开秒开，断网回落缓存）
   if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+    e.respondWith((async function () {
+      var cache = await caches.open(CACHE);
+      var cached = await cache.match(req, { ignoreSearch: true });
+
+      var network = fetch(req).then(function (res) {
+        if (res && res.status === 200) {
+          cache.put(req, res.clone()).catch(function () {});
+        }
         return res;
-      }).catch(function () {
-        // ignoreSearch：大屏页常带 ?scene= / ?kiosk=1，按完整 URL 匹配会打不中预缓存
-        return caches.match(req, { ignoreSearch: true }).then(function (hit) {
-          return hit || caches.match("./index.html") || caches.match("./");
+      }).catch(function () { return null; });
+
+      if (cached) return cached;
+      return (await network) ||
+             (await cache.match("./index.html")) ||
+             (await cache.match("./"));
+    })());
+    return;
+  }
+
+  // 拆分出来的视频 / 姿态数据 / 截图：缓存优先，首次请求后自动入缓存
+  if (url.pathname.indexOf("/app-assets/") >= 0) {
+    e.respondWith(
+      caches.match(req).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) {
+          if (res && res.status === 200) {
+            var copy = res.clone();
+            caches.open(CACHE).then(function (c) { c.put(req, copy); });
+          }
+          return res;
         });
       })
     );
     return;
   }
 
-  // 静态资源：缓存优先
+  // 其余静态资源：缓存优先
   e.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
