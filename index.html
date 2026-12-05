@@ -168,6 +168,26 @@ button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit
    页面不再按素材方向切画幅、也不再靠 object-position 补偿取景。 */
 .cam:active{border-color:rgba(66,214,196,.5)}
 .cam .scene{position:absolute;inset:0;width:100%;height:100%}
+/* 视频加载缓冲：转圈 + 下载百分比（线上拆分版按需下载时才有感） */
+.cam .vbuf{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:6px;background:rgba(4,9,13,.55);
+  pointer-events:none;backdrop-filter:blur(2px)}
+.cam.buffering .vbuf{display:flex}
+.cam .vbuf i{width:24px;height:24px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.16);border-top-color:var(--cyan);
+  animation:vbufSpin .8s linear infinite}
+.cam .vbuf b{font-family:var(--m);font-size:.62rem;color:#fff;
+  font-variant-numeric:tabular-nums;letter-spacing:.02em}
+@keyframes vbufSpin{to{transform:rotate(360deg)}}
+/* 播放开始后仍在下载：底部细进度条 + 小百分比，不挡画面 */
+.cam .vbar{position:absolute;left:0;right:0;bottom:0;height:2px;z-index:3;
+  background:rgba(255,255,255,.1);opacity:0;transition:opacity .25s;pointer-events:none}
+.cam.dling .vbar{opacity:1}
+.cam.buffering .vbar{opacity:0}   /* 转圈层已显示百分比时，底部条先让位 */
+.cam .vbar i{display:block;height:100%;width:0;background:var(--cyan);transition:width .2s linear}
+.cam .vbar b{position:absolute;left:5px;bottom:4px;font-family:var(--m);font-size:.5rem;
+  color:rgba(255,255,255,.88);text-shadow:0 1px 2px rgba(0,0,0,.9)}
+@media (prefers-reduced-motion: reduce){ .cam .vbuf i{animation:none} }
 .cam .osd{display:none}
 .cam .flr{position:absolute;right:7px;bottom:6px;z-index:3;
   font-family:var(--m);font-size:.6rem;color:rgba(255,255,255,.9);
@@ -1548,6 +1568,8 @@ function renderCams(){
       h += '<video class="scene vid" muted loop playsinline preload="none" '+
            'data-k="'+esc(c.src)+'" style="object-fit:cover;object-position:50% 50%;'+
            'width:100%;height:100%;background:#080C12;filter:brightness(.96)"></video>'+
+        '<div class="vbuf" aria-hidden="true"><i></i><b>0%</b></div>'+
+        '<div class="vbar" aria-hidden="true"><i></i><b>0%</b></div>'+
         '<div class="osd"><span>REC</span></div>'+
         '<div class="flr">'+esc(c.floor)+' · '+esc(c.code)+'</div>'+
         '<div class="nm">'+esc(c.nm)+'</div>'+
@@ -1579,6 +1601,7 @@ function mountCamVideos(){
   for (var i=0;i<vids.length;i++){
     (function(v){
       var k = v.getAttribute("data-k");
+      if (!v.__buf) attachCamBuf(v);
       if (!v.getAttribute("src") && k && DET.vurl[k]){
         v.src = DET.vurl[k];
         try { v.load(); } catch(e){}
@@ -1587,6 +1610,80 @@ function mountCamVideos(){
       if (p && p.catch) p.catch(function(){ /* 自动播放被策略拦截时静默 */ });
     })(vids[i]);
   }
+}
+
+/* 机位视频的缓冲转圈 + 百分比。
+   只在真正等数据时出现（延迟 300ms，避免秒开时闪一下）；
+   readyState >= 3 或 loadedmetadata/canplay 后撤掉。 */
+function attachCamBuf(v){
+  if (v.__buf) return;
+  v.__buf = true;
+  var card = v.closest ? v.closest(".cam") : null;
+  var pctEl = card ? card.querySelector(".vbuf b") : null;
+  var barFill = card ? card.querySelector(".vbar i") : null;
+  var barPct = card ? card.querySelector(".vbar b") : null;
+  var timer = null, barTimer = null;
+
+  function pct(){
+    var d = v.duration;
+    if (!isFinite(d) || d <= 0) return 0;
+    var b = 0;
+    try { if (v.buffered && v.buffered.length) b = v.buffered.end(v.buffered.length - 1); } catch(e){}
+    return Math.max(0, Math.min(100, Math.round(b / d * 100)));
+  }
+  function setPct(p){
+    p = Math.max(0, Math.min(100, p | 0));
+    if (pctEl) pctEl.textContent = p + "%";
+    if (barFill) barFill.style.width = p + "%";
+    if (barPct) barPct.textContent = p + "%";
+  }
+  function show(){
+    if (!card) return;
+    card.classList.add("buffering");
+    setPct(pct());
+  }
+  function hide(){
+    if (timer){ clearTimeout(timer); timer = null; }
+    if (card) card.classList.remove("buffering");
+  }
+  function tick(){
+    if (!card) return;
+    var p = pct();
+    setPct(p);
+    // 播放已经开始、但还在后台下载：底部细条继续走到 100%
+    if (card.classList.contains("dling") && p >= 97 && !barTimer){
+      barTimer = setTimeout(function(){
+        barTimer = null;
+        card.classList.remove("dling");
+      }, 600);
+    }
+    if (v.readyState >= 3) hide();
+  }
+  function start(){
+    if (!card) return;
+    var src = v.getAttribute("src") || "";
+    if (src.indexOf("data:") === 0) return;   // 单文件内嵌，不存在下载进度
+    card.classList.add("dling");
+    setPct(0);
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(show, 300);
+  }
+  function stop(){
+    hide();
+    if (barTimer){ clearTimeout(barTimer); barTimer = null; }
+    if (card) card.classList.remove("dling");
+  }
+
+  v.addEventListener("loadstart", start);
+  v.addEventListener("loadedmetadata", tick);
+  v.addEventListener("progress", tick);
+  v.addEventListener("timeupdate", tick);
+  v.addEventListener("canplay", tick);
+  v.addEventListener("playing", tick);
+  v.addEventListener("waiting", show);
+  v.addEventListener("stalled", show);
+  v.addEventListener("emptied", stop);
+  v.addEventListener("error", stop);
 }
 
 function pauseCamVideos(){

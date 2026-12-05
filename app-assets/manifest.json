@@ -1,12 +1,12 @@
 {
   "source": {
     "path": "demo/app-demo.html",
-    "sha256": "861a6efcf6b3e0b9827370f1357beb693aa2dfdbb66643b4be018845e5ee29ee",
-    "bytes": 1423878
+    "sha256": "a0bc3f7e8134e3fbdbcebf53942df6acbf18abbbc64e125d5c6f11ab5b331caa",
+    "bytes": 1427906
   },
   "html": {
-    "sha256": "a38dba772897c4704751aca58e7cdea17ea163a5e177cb2270044c54827110ed",
-    "bytes": 122249
+    "sha256": "aa4bb972390d1fc502676abd51605ea35e4f1d9faae34a80dfcccffedad0cabf",
+    "bytes": 126277
   },
   "assets": {
     "gb514.png": {

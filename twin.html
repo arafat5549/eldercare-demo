@@ -264,6 +264,26 @@ a{color:inherit}
 .live-v{position:relative;aspect-ratio:4/3;background:#03070A;border:1px solid var(--line-2);
   border-radius:8px;overflow:hidden}
 .live-v video{display:block;width:100%;height:100%;object-fit:cover;background:#03070A}
+/* 视频缓冲：转圈 + 下载百分比，只在等数据时出现 */
+.live-buf{position:absolute;inset:0;z-index:3;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:7px;background:rgba(3,7,10,.55);
+  pointer-events:none;backdrop-filter:blur(2px)}
+.live.buffering .live-buf{display:flex}
+.live-buf i{width:26px;height:26px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.16);border-top-color:var(--cyan);
+  animation:liveBufSpin .8s linear infinite}
+.live-buf b{font-family:var(--m);font-size:.62rem;color:var(--ink);
+  font-variant-numeric:tabular-nums;letter-spacing:.02em}
+@keyframes liveBufSpin{to{transform:rotate(360deg)}}
+/* 播放开始后仍在下载：顶部细进度条 + 小百分比，不挡画面 */
+.live-bar{position:absolute;left:0;right:0;top:0;height:2px;z-index:4;
+  background:rgba(255,255,255,.1);opacity:0;transition:opacity .25s;pointer-events:none}
+.live.dling .live-bar{opacity:1}
+.live.buffering .live-bar{opacity:0}   /* 转圈层已显示百分比时，顶部条先让位 */
+.live-bar i{display:block;height:100%;width:0;background:var(--cyan);transition:width .2s linear}
+.live-bar b{position:absolute;left:5px;top:5px;font-family:var(--m);font-size:.5rem;
+  color:rgba(255,255,255,.88);text-shadow:0 1px 2px rgba(0,0,0,.9)}
+@media (prefers-reduced-motion: reduce){ .live-buf i{animation:none} }
 .live-osd{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:7px;
   padding:5px 8px;font-family:var(--m);font-size:.52rem;color:var(--ink-2);
   background:linear-gradient(180deg,transparent,rgba(0,0,0,.74))}
@@ -521,6 +541,8 @@ a{color:inherit}
         <div class="live" id="liveCard" hidden>
           <div class="live-v">
             <video id="liveVid" muted loop playsinline preload="metadata"></video>
+            <div class="live-buf" id="liveBuf" aria-hidden="true"><i></i><b id="liveBufPct">0%</b></div>
+            <div class="live-bar" aria-hidden="true"><i></i><b>0%</b></div>
             <div class="live-err" id="liveErr">片段缺失：media/live-*.mp4<br>把 media/ 与 twin.html 放同一目录</div>
             <div class="live-off" id="liveOff">
               <b>NO SIGNAL</b>
@@ -798,6 +820,79 @@ function toast(msg){
    演示件用 res/raw-v*.mp4 的副本，OSD 上写明"演示片段 · 非实时流"。
    按区域挑片段：走廊机位 / 室内公共区 / 逆光出入口。
    ============================================================ */
+function bindLiveBuf(v){
+  if (v.__buf) return;
+  v.__buf = true;
+  var card = $("liveCard"), el = $("liveBufPct");
+  var barFill = card ? card.querySelector(".live-bar i") : null;
+  var barPct = card ? card.querySelector(".live-bar b") : null;
+  var timer = null, barTimer = null;
+
+  function pct(){
+    var d = v.duration;
+    if (!isFinite(d) || d <= 0) return 0;
+    var b = 0;
+    try { if (v.buffered && v.buffered.length) b = v.buffered.end(v.buffered.length - 1); } catch(e){}
+    return Math.max(0, Math.min(100, Math.round(b / d * 100)));
+  }
+  function setPct(p){
+    p = Math.max(0, Math.min(100, p | 0));
+    if (el) el.textContent = p + "%";
+    if (barFill) barFill.style.width = p + "%";
+    if (barPct) barPct.textContent = p + "%";
+  }
+  function show(){
+    if (!card || card.hidden) return;
+    card.classList.add("buffering");
+    setPct(pct());
+  }
+  function hide(){
+    if (timer){ clearTimeout(timer); timer = null; }
+    if (card) card.classList.remove("buffering");
+  }
+  function tick(){
+    if (!card) return;
+    var p = pct();
+    setPct(p);
+    if (card.classList.contains("dling") && p >= 97 && !barTimer){
+      barTimer = setTimeout(function(){
+        barTimer = null;
+        card.classList.remove("dling");
+      }, 600);
+    }
+    if (v.readyState >= 3) hide();
+  }
+  function later(){
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(show, 300);
+  }
+  function start(){
+    if (!card) return;
+    card.classList.add("dling");
+    setPct(0);
+    later();
+  }
+  function stop(){
+    hide();
+    if (barTimer){ clearTimeout(barTimer); barTimer = null; }
+    if (card) card.classList.remove("dling");
+  }
+
+  v.__bufLater = later;
+  v.__bufTick = tick;
+
+  v.addEventListener("loadstart", start);
+  v.addEventListener("loadedmetadata", tick);
+  v.addEventListener("progress", tick);
+  v.addEventListener("timeupdate", tick);
+  v.addEventListener("canplay", tick);
+  v.addEventListener("playing", tick);
+  v.addEventListener("waiting", show);
+  v.addEventListener("stalled", show);
+  v.addEventListener("emptied", stop);
+  v.addEventListener("error", stop);
+}
+
 var LIVE = {
   cam:null,
   src:{ v1:"media/live-v1.mp4", v3:"media/live-v3.mp4", v4:"media/live-v4.mp4" },
@@ -811,6 +906,7 @@ var LIVE = {
     if (!cam) return LIVE.close();
     var card = $("liveCard"), vid = $("liveVid");
     card.hidden = false;
+    if (!vid.__buf) bindLiveBuf(vid);
     $("liveName").textContent = label || cam.name;
     $("liveCode").textContent = cam.code + " · " + cam.floor;
     LIVE.cam = cam;
@@ -818,7 +914,7 @@ var LIVE = {
     /* 离线设备：不出画面，也不去请求媒体文件 */
     if (isOffline(cam)){
       card.classList.add("offline");
-      card.classList.remove("err", "zoom", "nodata");
+      card.classList.remove("err", "zoom", "nodata", "buffering", "dling");
       var z = $("liveZoom");
       if (z) z.textContent = "放大";
       vid.pause();
@@ -833,7 +929,7 @@ var LIVE = {
     /* 非关键点位：演示件没有接入画面，不请求媒体，直接标「数据缺失」 */
     if (noData(cam)){
       card.classList.add("nodata");
-      card.classList.remove("err", "zoom", "offline");
+      card.classList.remove("err", "zoom", "offline", "buffering", "dling");
       var z2 = $("liveZoom");
       if (z2) z2.textContent = "放大";
       vid.pause();
@@ -846,9 +942,18 @@ var LIVE = {
 
     var src = LIVE.src[LIVE.clipOf(cam)] || LIVE.src.v1;
     card.classList.remove("err");
-    if (vid.getAttribute("src") !== src){
+    var changed = vid.getAttribute("src") !== src;
+    if (changed){
       vid.setAttribute("src", src);
       vid.load();
+      var bp = $("liveBufPct");
+      if (bp) bp.textContent = "0%";
+    }
+    if (changed || vid.readyState < 3){
+      card.classList.add("dling");
+      if (vid.__bufLater) vid.__bufLater();
+    }else{
+      card.classList.remove("buffering", "dling");
     }
     var p = vid.play();
     if (p && p.catch) p.catch(function(){ /* 自动播放被拦时保留 poster 状态 */ });
@@ -870,7 +975,7 @@ var LIVE = {
     var card = $("liveCard"), vid = $("liveVid");
     if (!card) return;
     card.hidden = true;
-    card.classList.remove("zoom", "err", "offline", "nodata");
+    card.classList.remove("zoom", "err", "offline", "nodata", "buffering", "dling");
     var z = $("liveZoom");
     if (z) z.textContent = "放大";
     vid.pause();
